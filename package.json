@@ -9,6 +9,6 @@
     "dev": "vite",
     "build": "vite build && node standalone.mjs",
     "start": "node server.mjs",
-    "test": "node --test rooms.test.mjs hockey.test.mjs"
+    "test": "node --test rooms.test.mjs hockey.test.mjs bitraf.test.mjs"
   }
 }

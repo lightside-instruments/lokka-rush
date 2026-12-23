@@ -1,3 +1,15 @@
+lokka-rush (0.3) trixie; urgency=medium
+
+  * Explore Bitraf above Blå from the solo pause menu or with #bitraf.
+  * Climb the street stairs and take the bridge to the second floor or
+    the upper flight to the third-floor entrance above the chandelier.
+  * Walk through two unfurnished floors based on the measured BV9 plans.
+    Follow room numbers and the floor map to the indoor staircase.
+  * Look out over Grünerløkka through the windows on both floors.
+    Drag up or down to tilt the view.
+
+ -- Vladimir Vassilev <vladimir@lightside-instruments.com>  Wed, 23 Dec 2026 02:43:51 +0100
+
 lokka-rush (0.2) trixie; urgency=medium
 
   * Give the driver a detailed 3D model and new movement animations.

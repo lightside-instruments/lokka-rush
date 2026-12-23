@@ -18,11 +18,11 @@ The map uses approximate local metres east and south of 59.924° N, 10.760° E. 
 
 Choose **Two players → Split screen** in the offline file or browser game to race on one keyboard. Red uses WASD, Space, and R. Blue uses the arrows, Enter, and M. The last two keys for each driver brake and reset the car. Escape pauses both views.
 
-For two devices on the same trusted network, run `npm start` on the host computer and open [the local game](http://localhost:8080). Choose **Two players → Host race** and send the Wi-Fi invite URL to the other driver. If several addresses appear, use the host's address on the shared network. A localhost link works only on the host computer. The second driver can open the invite directly or visit the host’s IP address on port 8080, choose **Two players**, enter the six-letter code and select **Join race**. Uppercase and lowercase work. Red chooses **Start race** once Blue joins. Both players use the standard solo controls or touch controls on their own device.
+For two devices on the same trusted network, install dependencies with `npm ci`, then run `npm start` on the host computer and open [the local game](http://localhost:8080). Choose **Two players → Host race** and send the Wi-Fi invite URL to the other driver. If several addresses appear, use the host's address on the shared network. A localhost link works only on the host computer. The second driver can open the invite directly or visit the host’s IP address on port 8080, choose **Two players**, enter the six-letter code and select **Join race**. Uppercase and lowercase work. Red chooses **Start race** once Blue joins. Both players use the standard solo controls or touch controls on their own device.
 
 The cars can pass through each other. The network race clock continues while the menu is open. The server records finish order when it receives the finish messages. Once both finish, Red can start a rematch. Leaving or refreshing closes the room for both players. Hosting is intended for trusted local players, with no public matchmaking or anti-cheat. Stop the server with Ctrl+C.
 
-Run `npm test` to check room capacity, finish results, rematches and disconnects. After changing the game, rebuild it with `npm run build` and restart the server.
+Run `npm test` to check multiplayer races, hockey, Bitraf navigation and window boundaries. After changing the game, rebuild it with `npm run build` and restart the server.
 
 ## Grünerløkka skole
 
@@ -71,3 +71,14 @@ Press **E** or tap **Exit car**. A moving X3 brakes before the driver steps out.
 Press **M** to get down on your hands and knees. Hold **Up** or **W** to crawl forward and press **M** again to stand. Press **B** to dab. In split screen Red uses **C** and **B** for crawl and dab, and Blue uses **M** and **N**.
 
 Walking is available in solo, split-screen and network play. Gates only count in a car, and a race clock that has already started keeps running. Entering a car or returning to it keeps your gate progress.
+
+## Explore Bitraf
+
+Choose **Bitraf entrance** from the solo pause menu or open `#bitraf` on Brenneriveien. Climb the metal stairs and turn left onto the bridge. Bitraf occupies the upper floors above Blå.
+
+* For **floor 2**, continue to the far end of the bridge and turn right into room 201 on the street side.
+* For **floor 3**, take the first right on the bridge, climb the second flight and turn left above the chandelier into room 301.
+
+Walk with **W/S**, turn with **A/D** and run with **Shift**. The arrows also work. Walk up to a window to see the city. Drag up or down to tilt the view and release to look straight ahead. The yellow stairs on the floor map connect the two floors indoors. **E** or **Escape** returns you to the exterior landing on your current floor. Split-screen Blue uses **O** to leave.
+
+The unfurnished interiors follow the BV9 measured plans for andre and tredje etasje. Room outlines and openings are approximate. Window spacing, the exterior and the 3.6 m floor height are game interpretations.

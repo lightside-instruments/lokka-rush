@@ -151,3 +151,9 @@ body:not(.split) .hockeyHint{display:none}
 }
 .hockeyUI .levelName{white-space:nowrap}
 @media(max-height:440px){.hockeyUI .levelName:not(:empty){display:block;top:auto;bottom:71px}}
+.floorPlan,.office :is(.hockeyShot,.levelName,.rematch,.hockeyScore,.hockeyHint){display:none!important}
+.office .floorPlan{display:block!important;top:14px;left:14px;width:min(34cqw,310px);border-radius:10px;border:1px solid #ffffff40}
+.office .hockeyMessage{top:16px;font-size:clamp(12px,2cqw,16px)}
+@container(max-width:700px){.office .hockeyMessage{top:75px;left:auto;right:15px;transform:none}}
+
+.hud.office{pointer-events:auto;touch-action:none}

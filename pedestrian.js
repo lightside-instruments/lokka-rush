@@ -28,7 +28,7 @@ function obstacle(p,water=false){
 }
 for(const [,p] of data.buildings)obstacle(p)
 obstacle(data.arena);setRoof(data.arena,10.65)
-obstacle(data.blaa);setRoof(data.blaa,7.25)
+obstacle(data.blaa);setRoof(data.blaa,10.8)
 obstacle(data.river,true)
 obstacle([[90,-288],[135,-288],[135,-246],[90,-246]])
 const hall=[[-70,-54.5],[-44,-54.5],[-44,14.5],[-70,14.5]].map(([x,z])=>{

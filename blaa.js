@@ -1,3 +1,5 @@
+import {buildBitraf} from './bitraf.js'
+import {approach,angle as laneAngle} from './bitraf-access.mjs'
 import * as T from 'three'
 import data from './map.json'
 
@@ -60,15 +62,14 @@ export function buildBlaa(scene,box,polygon,mesh){
  }
  const walls=new T.MeshLambertMaterial({map:paint(1536,512,mural),side:T.DoubleSide})
  const footprint=data.blaa
- const roof=[]
- polygon(footprint,7.25,roof);mesh(roof,0x353643,true)
+ buildBitraf(scene,footprint,polygon,mesh)
  for(let i=0;i<footprint.length;i++){
   const [x,z]=footprint[i],[a,b]=footprint[(i+1)%footprint.length]
   const angle=-Math.atan2(b-z,a-x),len=Math.hypot(a-x,b-z)
-  const m=new T.Mesh(new T.PlaneGeometry(len,7.3),walls)
-  m.position.set((x+a)/2,3.6,(z+b)/2);m.rotation.y=angle
+  const m=new T.Mesh(new T.PlaneGeometry(len,3.62),walls)
+  m.position.set((x+a)/2,1.79,(z+b)/2);m.rotation.y=angle
   m.castShadow=m.receiveShadow=true;scene.add(m)
-  box(m.position.x,7.23,m.position.z,len+.16,.23,.5,0x393e4c,angle)
+  box(m.position.x,3.56,m.position.z,len+.16,.23,.5,0x393e4c,angle)
  }
  const sign=paint(512,192,g=>{
   g.fillStyle='#0b1740';g.fillRect(0,0,512,192)
@@ -76,7 +77,7 @@ export function buildBlaa(scene,box,polygon,mesh){
   g.fillStyle='#fff';g.shadowColor='#00baff';g.shadowBlur=18
   g.font='900 150px Arial';g.textAlign='center';g.fillText('BLÅ',256,161)
  })
- const plaque=new T.MeshBasicMaterial({map:sign,side:T.DoubleSide})
+ const plaque=new T.MeshBasicMaterial({map:sign})
  function label(x,y,z,w,a){
   const m=new T.Mesh(new T.PlaneGeometry(w,w*.375),plaque)
   m.position.set(x,y,z);m.rotation.y=a;scene.add(m)
@@ -84,26 +85,32 @@ export function buildBlaa(scene,box,polygon,mesh){
  const angle=-.66
  box(-410.8,1.7,435.5,3.2,3.4,.3,0x151c30,angle)
  box(-410.96,1.7,435.72,.07,3.4,.15,0x7f96a5,angle)
- label(-411.1,4.38,435.69,5.2,angle)
+ // Blå continues upstairs in the bay directly above the club entrance.
+ const bay=approach(5.2,.32),plaquePoint=approach(5.2,.49)
+ box(bay.x,5.32,bay.z,5,3.35,.18,0x182747,-laneAngle)
+ label(plaquePoint.x,5.18,plaquePoint.z,3.7,-laneAngle)
  label(-418.7,4.65,427.5,3.9,2.57)
+ label(-418.7,4.65,427.5,3.9,2.57-Math.PI)
  box(-418.7,2.3,427.5,.12,4.6,.12,0x1c2432)
  // Festoon lights along the lane and a suspended green chandelier.
  const bulb=new T.SphereGeometry(.105,8,6),gold=new T.MeshBasicMaterial({color:0xffef98})
  function light(x,y,z){
   const m=new T.Mesh(bulb,gold);m.position.set(x,y,z);scene.add(m)
  }
- for(let i=0;i<3;i++){
+ for(let i=1;i<3;i++){
   const x=-412.4+i*5,z=434.4+i*3.88
   box(x-1.44,6,z+1.98,.045,.045,5.6,0x192433,angle)
   for(let j=1;j<7;j++)light(x-j*.45,5.89,z+j*.59)
  }
+ const chandelier=approach(9.8,3)
+ box(chandelier.x,6.39,chandelier.z,.06,1.25,.06,0x192433)
  const green=new T.MeshBasicMaterial({color:0x5bffc7})
  for(const [h,r] of [[5.8,1.14],[5.32,.85],[4.84,.55],[4.36,.26]]){
   const ring=new T.Mesh(new T.TorusGeometry(r,.068,6,24),green)
-  ring.rotation.x=Math.PI/2;ring.position.set(-408.85,h,440.45);scene.add(ring)
+  ring.rotation.x=Math.PI/2;ring.position.set(chandelier.x,h,chandelier.z);scene.add(ring)
   for(let j=0;j<16;j++){
    const a=j*Math.PI/8
-   box(-408.85+r*Math.cos(a),h-.21,440.45+r*Math.sin(a),.075,.45,.075,0x44dbaa)
+   box(chandelier.x+r*Math.cos(a),h-.21,chandelier.z+r*Math.sin(a),.075,.45,.075,0x44dbaa)
   }
  }
 }

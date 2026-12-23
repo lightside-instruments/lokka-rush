@@ -1,3 +1,5 @@
+import {bitrafInterior} from './bitraf.js'
+import {approach,outside,landing,flights} from './bitraf-access.mjs'
 import * as T from 'three'
 import {buildCity,roads,nearest} from './city.js'
 import {schoolX,schoolZ} from './school.js'
@@ -62,10 +64,23 @@ function driver(root,id){
  scene.add(car,person)
  let parked=null,blocked=false,parking=false,stride=0,sprinting=false
  const button=$('.door')
+ let office,inOffice=false,lookPointer=null,lookStart=0,tilt=0
+ root.addEventListener('pointerdown',e=>{
+  if(!inOffice||lookPointer!==null||e.target.closest('button'))return
+  root.setPointerCapture(e.pointerId)
+  lookPointer=e.pointerId;lookStart=e.clientY
+ })
+ root.addEventListener('pointermove',e=>{
+  if(e.pointerId===lookPointer)tilt=clamp((lookStart-e.clientY)*2/innerHeight,-1.1,.95)
+ })
+ root.addEventListener('lostpointercapture',e=>{
+  if(e.pointerId===lookPointer){lookPointer=null;tilt=0}
+ })
+ const onMetal=()=>parked&&altitude>0&&Math.abs(outside(x,z).height-altitude)<.001
  let stairs,onSteps=false,card=false,altitude=0
  let hockey,inside=false,remoteInside=false,shot=false,exitPoint
  let crawl=false,dabTime=0
- const airborne=()=>altitude>0&&altitude>roofAt(x,z)+.001
+ const airborne=()=>!onMetal()&&altitude>0&&altitude>roofAt(x,z)+.001
  function gesture(dab){
   if(!parked||inside&&!onSteps||finished)return
   if(dab){dabTime=1.45;crawl=false}
@@ -112,6 +127,22 @@ function driver(root,id){
   if(!parked||altitude)return null
   return entrances.find(d=>Math.hypot(x-d.point.x,z-d.point.z)<7)
  }
+ function atBitraf(){
+  const start=approach(-12.6,5.35)
+  parked={x:-424.8,z:425.7,yaw:2.57}
+  x=start.x;z=start.z;yaw=camYaw=start.yaw
+  altitude=speed=steer=stride=dabTime=0
+  crawl=parking=false;dirty=true
+ }
+ function enterOffice(){
+  if(!parked||inside||!onMetal()||!outside(x,z).door)return
+  releaseControls()
+  office??=bitrafInterior($('.floorPlan'),scene)
+  office.reset(outside(x,z).door)
+  inOffice=inside=true;dirty=true
+  root.classList.add('playing','office')
+  document.body.classList.add('iceActive')
+ }
  function atEntrance(){
   altitude=0;crawl=false;dabTime=0
   const p=parkPoint(54,0,-59),ahead=parkPoint(54,0,-60)
@@ -157,14 +188,21 @@ function driver(root,id){
   if(!inside)return
   releaseControls()
   inside=false;dirty=true;shot=false
-  x=exitPoint.x;z=exitPoint.z
-  yaw=camYaw=Math.atan2(parked.x-x,z-parked.z)
+  if(inOffice){
+   if(lookPointer!==null)root.releasePointerCapture(lookPointer)
+   inOffice=false;root.classList.remove('office')
+   const point=landing(office.state().level+2)
+   x=point.x;z=point.z;altitude=point.height;yaw=camYaw=point.yaw
+  }else{
+   x=exitPoint.x;z=exitPoint.z
+   yaw=camYaw=Math.atan2(parked.x-x,z-parked.z)
+  }
   onSteps=false
   $('.difficulty').hidden=true
   root.classList.remove('playing','stairs','choosing')
   document.body.classList.toggle('iceActive',!!document.querySelector('.hud.playing'))
  }
- $('.enterHall').onclick=()=>enterIce(closestDoor())
+ $('.enterHall').onclick=()=>onMetal()?enterOffice():enterIce(closestDoor())
  $('.cancelLevel').onclick=$('.leaveIce').onclick=leaveIce
  $('.rematch').onclick=()=>{shot=false;hockey.start()}
  function shoot(){if(inside&&!onSteps&&$('.difficulty').hidden)shot=true}
@@ -209,6 +247,7 @@ function driver(root,id){
   if(finished||dialog.open||visiting||countdown>0)return
   if(onSteps){takeCard();return}
   if(inside){leaveIce();return}
+  if(onMetal()&&outside(x,z).door){enterOffice();return}
   const door=closestDoor()
   if(door){enterIce(door);return}
   dirty=true
@@ -225,9 +264,10 @@ function driver(root,id){
  }
  const lifting=()=>card&&keys.has(mode==='split'&&id?'Enter':'Space')
  function walk(dt,acc,dir){
-  if(card){
+  if(card&&(!onMetal()||lifting())){
    const roof=roofAt(x,z)
-   const floor=roof||(!walkable(x,z,parked)?Math.min(roofAt(x,z,.28)||28,altitude):0)
+   const deck=outside(x,z).height
+   const floor=Math.max(altitude>=deck?deck:0,roof||(!walkable(x,z,parked)?Math.min(roofAt(x,z,.28)||28,altitude):0))
    altitude=clamp(altitude+dt*(lifting()?11:-9),floor,48)
   }
   sprinting=keys.has(mode==='split'&&id?'ShiftRight':'ShiftLeft')||(mode!=='split'&&keys.has('ShiftRight'))
@@ -237,14 +277,21 @@ function driver(root,id){
   const step=acc*dt*(flying?14:crawl?1.05:sprinting?5.6:2.25)
   const a=x+Math.sin(yaw)*step,b=z-Math.cos(yaw)*step
   const ox=x,oz=z
+  const wasMetal=onMetal()
   const clear=(u,v)=>{
    if(!inMap(u,v))return false
+   const deck=outside(u,v).height
+   // The street continues underneath the bridge and the upper stair flight.
+   if(!flying&&Math.abs(deck-altitude)>.1&&(wasMetal||deck&&deck<2.1))return false
    const h=roofAt(u,v,.28)
    if(h)return altitude>0&&h<=altitude+.09
    return altitude>=28||walkable(u,v,parked)
   }
   if(clear(a,z))x=a
   if(clear(x,b))z=b
+  const metal=outside(x,z)
+  if(!flying&&(wasMetal||metal.height>0&&metal.height<.1&&!altitude))altitude=metal.height
+  if(!flying&&metal.enter&&onMetal()){enterOffice();return}
   if(!flying&&altitude){
    const next=roofAt(x,z)
    if(next&&Math.abs(next-altitude)<.1)altitude=next
@@ -299,6 +346,7 @@ function drive(dt){
  const acc=held('W','Up')-held('S','Down'),dir=held('D','Right')-left
  if(inside){
   if(mode!=='solo')time+=dt
+  if(inOffice){office.step(dt,acc,dir,keys.has(secondSeat()?'ShiftRight':'ShiftLeft'));return}
   if(onSteps){
    if(stairs.step(dt,acc,dir,lifting(),crawl))playHockey()
    else fire(dt)
@@ -408,6 +456,12 @@ function minimap(){
  }
  c.save()
  const entry=entrances[0].point
+ const maker=approach(flights[0].start,flights[0].v)
+ if(parked){
+  c.save();c.translate(maker.x,maker.z);c.rotate(camYaw);c.scale(1/zoom,1/zoom)
+  c.fillStyle='#ffbc36';c.beginPath();c.arc(0,0,9,0,7);c.fill()
+  c.font='bold 19px Arial';c.fillText('BITRAF',-34,28);c.restore()
+ }
  c.translate(entry.x,entry.z);c.rotate(camYaw);c.scale(1/zoom,1/zoom)
  c.fillStyle='#ceff39';c.beginPath();c.arc(0,0,11,0,7);c.fill()
  c.font='bold 20px Arial';c.fillText('HOCKEY',-42,-17)
@@ -445,6 +499,11 @@ function render(){
   $('.mini').classList.toggle('chosen',kit.selected()===1)
   $('.arsenal span').textContent=onSteps?'Hits '+kit.score():''
  }
+ if(inOffice){
+  $('.hockeyMessage').textContent=office.render(renderer,width/innerHeight,tilt)
+  $('.leaveIce').textContent=(secondPlayer?'O':'E')+' · Go outside'
+  return
+ }
  if(onSteps){
   stairs.render(renderer,width/innerHeight,card,crawl,dabPose())
   $('.hockeyMessage').textContent=card?'Flight unlocked  •  Hold '+flyKey:'Walk down to collect your gear'
@@ -462,7 +521,7 @@ function render(){
   return
  }
  const opponent=drivers[1-id].state()
- $('.rival').textContent=finished?'Finished • '+format(times[id]??time):(id?'Red':'Blue')+' • '+(opponent.index===10?'Finished':opponent.inside?'Hockey':opponent.parked?'On foot':opponent.index+' / 10 gates')
+ $('.rival').textContent=finished?'Finished • '+format(times[id]??time):(id?'Red':'Blue')+' • '+(opponent.index===10?'Finished':opponent.inside?'Indoors':opponent.parked?'On foot':opponent.index+' / 10 gates')
  $('#target').hidden=finished
  gate.visible=!finished&&!parked
  root.classList.toggle('walking',!!parked)
@@ -470,11 +529,12 @@ function render(){
  $('.fly').hidden=!card||finished
  $('.fly').textContent='Hold '+flyKey+' · Fly'+(altitude?' · '+Math.ceil(altitude)+' m':'')
  const door=closestDoor()
- $('.enterHall').hidden=!door
- $('.enterHall').textContent=(blue?'O':'E')+' · Play hockey'
- button.hidden=finished||!!door||(!parked&&altitude>0)
+ const atOffice=onMetal()&&outside(x,z).door
+ $('.enterHall').hidden=!door&&!atOffice
+ $('.enterHall').textContent=(blue?'O':'E')+(atOffice?' · Bitraf 0'+atOffice:' · Play hockey')
+ button.hidden=finished||!!door||atOffice||(!parked&&altitude>0)
  const far=parked&&distanceToCar()>3.4
- $('.footInfo small').textContent=dabTime?'DAB':airborne()?'FLYING':crawl?'CRAWLING':altitude?'ON ROOF':'ON FOOT'
+ $('.footInfo small').textContent=dabTime?'DAB':onMetal()?'BITRAF':airborne()?'FLYING':crawl?'CRAWLING':altitude?'ON ROOF':'ON FOOT'
  button.textContent=blocked?'Move to an open spot':far?(blue?'L':'R')+' · Return to X3':(blue?'O':'E')+' · '+(parked?'Enter X3':parking?'Cancel stop':'Exit car')
  $('.footInfo').hidden=!parked
  if(parked){
@@ -487,6 +547,11 @@ function render(){
   const back=7.85+altitude*.13
   camera.position.set(x-dx*back,altitude+3.4+altitude*.19,z-dz*back)
   camera.lookAt(x+dx*7,altitude+1.08,z+dz*7)
+ }else if(onMetal()){
+  person.visible=false
+  camera.position.set(x,altitude+1.6,z)
+  const {ramp}=outside(x,z)
+  camera.lookAt(x+dx,altitude+1.49+(ramp ? .48*Math.cos(camYaw-approach(0,0).yaw):0),z+dz)
  }else if(parked&&keys.has('KeyV')){
   // Hold V for a reverse view, keeping the camera clear of nearby walls.
   let front=.42
@@ -513,6 +578,7 @@ function render(){
  sun.target.position.set(x+dx*12,0,z+dz*12)
  sun.position.copy(sun.target.position).add(new T.Vector3(38,65,24))
  renderer.render(scene,camera);gate.visible=false
+ if(onMetal())person.visible=true
  const a=gate.position.x-x,b=gate.position.z-z,d=Math.hypot(a,b)
  const point=gate.position.clone();point.y=4.7;point.project(camera)
  const side=angle(Math.atan2(a,-b)-camYaw)
@@ -529,10 +595,10 @@ function render(){
  minimap()
 }
 
-return {car,root,gate,gesture,place,render,restart,drive,toggleCar,atEntrance,shoot,leaveIce,weaponKey,clearFire,
+return {car,root,gate,gesture,place,render,restart,drive,toggleCar,atBitraf,atEntrance,shoot,leaveIce,weaponKey,clearFire,
  firing:()=>armed()&&(kit.active()||launch||rifle||burst||touchMini),
  reset(){if(!finished&&!inside){if(parked)returnToCar();else reset()}},
- state:()=>({x,z,yaw,index,time,finished,running,parked,altitude,crawl,dabTime,onSteps,inside:inside||remoteInside}),
+ state:()=>({x,z,yaw,index,time,finished,running,parked,altitude,crawl,dabTime,onSteps,inOffice,inside:inside||remoteInside}),
  follow(m,dt){
   const changed=!!parked!==!!m.parked
   altitude=m.altitude||0;crawl=!!m.crawl;dabTime=m.dabTime||0
@@ -575,13 +641,14 @@ function show(title,message,buttons){
 function menu(){
  if(dialog.open)return
  const p=drivers[seat].state()
+ if(p.inOffice){show('BITRAF','Walk with WASD or arrows. The yellow stairs connect the floors. E or Escape returns to the bridge.',['resume']);return}
  if(p.onSteps){show('GRÜNERHALLEN','Press E by the card to collect your gear. Tap A for the rifle or hold Y for the minigun. Press U to throw a grenade. Hold Space to fly. Land on the ice to play hockey.',['resume']);return}
  if(p.inside){show('HOCKEY','Skate with WASD or the arrow keys. Shoot or steal with Space. First to 3 wins.',['resume']);return}
  if(gates===blaaGates){
-  show('TO BLÅ','Follow the gates over Akerselva and down Brenneriveien.',['resume','restart','toIce'])
+  show('TO BLÅ','Follow the gates over Akerselva and down Brenneriveien.',['resume','restart','bitraf','toIce'])
   return
  }
- if(mode==='solo')show(p.finished?'FINISH!':'PAUSED',p.finished?'Time  '+format(p.time)+'\nPersonal best  '+format(best):'Pass all 10 gates in order.\nUse WASD or arrow keys to drive.\nShift to brake • R to reset at the last gate.\nE to exit or enter • Shift to run • R to return.\nDrive through gates in your car.',p.finished?['restart','driveBlaa']:['resume','restart','visit','pitch','hall','driveBlaa','venue','toIce'])
+ if(mode==='solo')show(p.finished?'FINISH!':'PAUSED',p.finished?'Time  '+format(p.time)+'\nPersonal best  '+format(best):'Pass all 10 gates in order.\nUse WASD or arrow keys to drive.\nShift to brake • R to reset at the last gate.\nE to exit or enter • Shift to run • R to return.\nDrive through gates in your car.',p.finished?['restart','driveBlaa']:['resume','restart','visit','pitch','hall','driveBlaa','bitraf','venue','toIce'])
  else if(mode==='split')show('PAUSED',controls,['resume','restart','exit'])
  else show('RACE IN PROGRESS','The clock keeps running for both drivers.',['resume','exit'])
 }
@@ -755,6 +822,15 @@ function driveBlaa(){
 $('#driveBlaa').onclick=driveBlaa
 $('#visit').onclick=()=>visit('school')
 $('#pitch').onclick=()=>visit('daelenenga')
+function toBitraf(){
+ if(mode!=='solo'||socket||drivers[0].state().inside)return
+ if(visiting)closeLandmark()
+ dialog.close();keys.clear()
+ if(drivers[0].state().finished)setup('solo')
+ drivers[0].atBitraf()
+ $('footer').style.opacity=0
+}
+$('#bitraf').onclick=toBitraf
 function toIce(){
  if(mode!=='solo'||socket)return
  if(visiting)closeLandmark()
@@ -821,7 +897,10 @@ function renderLandmark(){
 setup('solo')
 function visitFromLink(){
  const key=location.hash.slice(1)
- if(key==='hockey'){
+ if(key==='bitraf'){
+  history.replaceState(null,'',location.pathname+location.search)
+  toBitraf()
+ }else if(key==='hockey'){
   history.replaceState(null,'',location.pathname+location.search)
   toIce()
  }else if(key==='drive-blaa'){
