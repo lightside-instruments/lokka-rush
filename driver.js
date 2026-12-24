@@ -220,3 +220,26 @@ export function makePedestrian(blue){
  person.visible=false
  return person
 }
+
+// Each interior view owns its own copy so split-screen cameras never move
+// the other player's outdoor avatar or first-person camera.
+export function walkingPeer(scene,blue){
+ let model
+ return (pose,eye)=>{
+  if(!pose){
+   if(model)model.visible=false
+   return
+  }
+  if(!model){
+   model=makePedestrian(blue)
+   model.name='walking-peer'
+   scene.add(model)
+  }
+  const {x,y,z,yaw}=pose
+  const distance=model.visible?Math.hypot(x-model.position.x,z-model.position.z):0
+  model.position.set(x,y+.02,z)
+  model.rotation.y=-yaw
+  model.visible=!eye||Math.hypot(eye.x-x,eye.z-z)>.36||Math.abs(eye.y-y)>2
+  model.pose(Math.min(distance,.3),pose.run,pose.flying,false,pose.crawl,pose.dab)
+ }
+}

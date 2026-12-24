@@ -24,6 +24,21 @@ export function withHostAddresses(html,address='127.0.0.1'){
  return html.replace('<head>','<head><meta name="race-ips" content="'+ips+'">')
 }
 
+// Never forward arbitrary client objects or use indoor coordinates for race progress.
+function indoorPose(p){
+ if(!p)return null
+ const {area,x,y,z,yaw}=p
+ if(![x,y,z,yaw].every(Number.isFinite))return null
+ const pose={area,x,y,z,yaw:Math.atan2(Math.sin(yaw),Math.cos(yaw))}
+ if(area==='bitraf'&&x>=2&&x<=31&&z>=3&&z<=22&&y>=0&&y<=3.6)
+  return {...pose,run:p.run===true}
+ if(area==='stairs'&&Math.abs(x)<=20&&z>=-12&&z<=26&&y>=0&&y<=7)
+  return {...pose,flying:p.flying===true,crawl:p.crawl===true,dab:Number.isFinite(p.dab)?Math.max(0,Math.min(1,p.dab)):0}
+ if(area==='ice'&&Math.abs(x)<=25&&Math.abs(z)<=15)
+  return {...pose,y:.11,speed:Number.isFinite(p.speed)?Math.max(0,Math.min(30,p.speed)):0}
+ return null
+}
+
 export function attachRooms(server,lan=false){
  const rooms=new Map()
  const sockets=new WebSocketServer({noServer:true,maxPayload:512})
@@ -71,7 +86,8 @@ export function attachRooms(server,lan=false){
     const car=m.parked
     if(car&&(![car.x,car.z,car.yaw].every(Number.isFinite)||!inMap(car.x,car.z)||index===10))return
     const parked=car?{x:car.x,z:car.z,yaw:car.yaw}:null
-    send(room.players[1-seat],{type:'move',x,z,yaw,index,parked,crawl:!!parked&&m.crawl===true,dabTime:parked&&Number.isFinite(m.dabTime)?Math.max(0,Math.min(1.45,m.dabTime)):0,altitude:Number.isFinite(m.altitude)?Math.max(0,Math.min(48,m.altitude)):0,inside:!!parked&&m.inside===true})
+    const inside=!!parked&&m.inside===true
+    send(room.players[1-seat],{type:'move',x,z,yaw,index,parked,crawl:!!parked&&m.crawl===true,dabTime:parked&&Number.isFinite(m.dabTime)?Math.max(0,Math.min(1.45,m.dabTime)):0,altitude:Number.isFinite(m.altitude)?Math.max(0,Math.min(48,m.altitude)):0,inside,indoor:inside?indoorPose(m.indoor):null})
     if(index===10&&Date.now()>=room.start){
      room.times[seat]=(Date.now()-room.start)/1000
      room.players.forEach(p=>send(p,{type:'results',times:room.times}))

@@ -1,3 +1,15 @@
+lokka-rush (0.4) trixie; urgency=medium
+
+  * Fix indoor player visibility in LAN and split-screen races.
+    Synchronize movement and facing inside Bitraf and Grünerhallen.
+  * Show the other player on Bitraf's map when both players are on
+    the same floor. Give each player a separate entry position.
+  * Show the other skater in translucent green during hockey.
+    Each player still plays an independent match against the computer.
+  * Test indoor position updates, exits and Bitraf entry positions.
+
+ -- Vladimir Vassilev <vladimir@lightside-instruments.com>  Thu, 24 Dec 2026 15:48:09 +0100
+
 lokka-rush (0.3) trixie; urgency=medium
 
   * Explore Bitraf above Blå from the solo pause menu or with #bitraf.

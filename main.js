@@ -78,6 +78,7 @@ function driver(root,id){
  })
  const onMetal=()=>parked&&altitude>0&&Math.abs(outside(x,z).height-altitude)<.001
  let stairs,onSteps=false,card=false,altitude=0
+ let remotePose=null
  let hockey,inside=false,remoteInside=false,shot=false,exitPoint
  let crawl=false,dabTime=0
  const airborne=()=>!onMetal()&&altitude>0&&altitude>roofAt(x,z)+.001
@@ -137,8 +138,8 @@ function driver(root,id){
  function enterOffice(){
   if(!parked||inside||!onMetal()||!outside(x,z).door)return
   releaseControls()
-  office??=bitrafInterior($('.floorPlan'),scene)
-  office.reset(outside(x,z).door)
+  office??=bitrafInterior($('.floorPlan'),scene,id===1)
+  office.reset(outside(x,z).door,id===1)
   inOffice=inside=true;dirty=true
   root.classList.add('playing','office')
   document.body.classList.add('iceActive')
@@ -164,7 +165,7 @@ function driver(root,id){
   releaseControls()
   exitPoint=door.out
   stairs??=stairwell(rink,id===1)
-  stairs.reset()
+  stairs.reset(mode!=='solo')
   onSteps=inside=true;shot=false;dirty=true
   root.classList.add('playing','stairs')
   $('.skipStairs').hidden=false
@@ -176,7 +177,7 @@ function driver(root,id){
   root.classList.remove('stairs')
   $('.cardAction').hidden=$('.skipStairs').hidden=true
   $('.hockeyShot').disabled=false
-  hockey??=hockeyView(rink,root,releaseControls)
+  hockey??=hockeyView(rink,root,releaseControls,id===1)
   hockey.start()
  }
  function takeCard(){
@@ -329,7 +330,7 @@ function reset(){
 }
 
 function restart(){
- leaveIce();crawl=false;dabTime=0;remoteInside=false;card=false;altitude=0;clearFire();kit.reset()
+ leaveIce();crawl=false;dabTime=0;remoteInside=false;remotePose=null;card=false;altitude=0;clearFire();kit.reset()
  car.paint(mode==='solo'?0x252a31:id?0x007af5:0xed321c)
  finished=running=false;time=index=0
  nextGate();reset()
@@ -346,7 +347,11 @@ function drive(dt){
  const acc=held('W','Up')-held('S','Down'),dir=held('D','Right')-left
  if(inside){
   if(mode!=='solo')time+=dt
-  if(inOffice){office.step(dt,acc,dir,keys.has(secondSeat()?'ShiftRight':'ShiftLeft'));return}
+  if(inOffice){
+   sprinting=keys.has(secondSeat()?'ShiftRight':'ShiftLeft')
+   office.step(dt,acc,dir,sprinting)
+   return
+  }
   if(onSteps){
    if(stairs.step(dt,acc,dir,lifting(),crawl))playHockey()
    else fire(dt)
@@ -499,13 +504,14 @@ function render(){
   $('.mini').classList.toggle('chosen',kit.selected()===1)
   $('.arsenal span').textContent=onSteps?'Hits '+kit.score():''
  }
+ const other=inside&&mode!=='solo'?drivers[1-id].indoorPose():null
  if(inOffice){
-  $('.hockeyMessage').textContent=office.render(renderer,width/innerHeight,tilt)
+  $('.hockeyMessage').textContent=office.render(renderer,width/innerHeight,tilt,other)
   $('.leaveIce').textContent=(secondPlayer?'O':'E')+' · Go outside'
   return
  }
  if(onSteps){
-  stairs.render(renderer,width/innerHeight,card,crawl,dabPose())
+  stairs.render(renderer,width/innerHeight,card,crawl,dabPose(),other)
   $('.hockeyMessage').textContent=card?'Flight unlocked  •  Hold '+flyKey:'Walk down to collect your gear'
   $('.hockeyHint').textContent=(secondPlayer?'Arrows':'WASD / arrows')+' to move  •  Reach the ice to play'
   $('.leaveIce').textContent='Go outside'
@@ -517,7 +523,7 @@ function render(){
  }
  if(inside){
   $('.leaveIce').textContent='Leave ice'
-  hockey.render(renderer,width/innerHeight,mode==='split'&&id===1)
+  hockey.render(renderer,width/innerHeight,secondPlayer,other)
   return
  }
  const opponent=drivers[1-id].state()
@@ -595,7 +601,19 @@ function render(){
  minimap()
 }
 
-return {car,root,gate,gesture,place,render,restart,drive,toggleCar,atBitraf,atEntrance,shoot,leaveIce,weaponKey,clearFire,
+// Outdoor coordinates remain at the entrance for the parked car and return
+// trip. Each interior supplies its own position in metres.
+function indoorPose(){
+ if(remoteInside)return remotePose
+ if(!inside)return null
+ if(inOffice)return {...office.pose(),run:sprinting}
+ if(onSteps)return {...stairs.pose(),crawl,dab:dabPose()}
+ return hockey.pose()
+}
+function movement(){
+ return {type:'move',round,x,z,yaw,index,parked,altitude,crawl,dabTime,inside,indoor:indoorPose()}
+}
+return {car,root,gate,gesture,place,render,restart,drive,indoorPose,movement,toggleCar,atBitraf,atEntrance,shoot,leaveIce,weaponKey,clearFire,
  firing:()=>armed()&&(kit.active()||launch||rifle||burst||touchMini),
  reset(){if(!finished&&!inside){if(parked)returnToCar();else reset()}},
  state:()=>({x,z,yaw,index,time,finished,running,parked,altitude,crawl,dabTime,onSteps,inOffice,inside:inside||remoteInside}),
@@ -603,6 +621,14 @@ return {car,root,gate,gesture,place,render,restart,drive,toggleCar,atBitraf,atEn
   const changed=!!parked!==!!m.parked
   altitude=m.altitude||0;crawl=!!m.crawl;dabTime=m.dabTime||0
   parked=m.parked||null;remoteInside=!!m.inside
+  const next=remoteInside?m.indoor:null
+  if(next&&remotePose?.area===next.area&&Math.hypot(next.x-remotePose.x,next.z-remotePose.z)<3){
+   const blend=1-Math.exp(-dt*25)
+   const previous=remotePose
+   remotePose={...next}
+   for(const k of ['x','y','z'])remotePose[k]=previous[k]+(next[k]-previous[k])*blend
+   remotePose.yaw=previous.yaw+angle(next.yaw-previous.yaw)*blend
+  }else remotePose=next
   const f=changed||Math.hypot(m.x-x,m.z-z)>7?1:1-Math.exp(-dt*22)
   if(parked&&!changed){
    const dist=Math.hypot(m.x-x,m.z-z)*f
@@ -950,7 +976,7 @@ function frame(now){
   if(online){
    if(remote)drivers[1-seat].follow(remote,elapsed)
    if(now-sent>40&&socket?.readyState===1&&times[seat]===null&&socket.bufferedAmount<4096){
-    socket.send(JSON.stringify({type:'move',round,...drivers[seat].state()}));sent=now
+    socket.send(JSON.stringify(drivers[seat].movement()));sent=now
    }
   }
   for(const d of drivers)d.place()

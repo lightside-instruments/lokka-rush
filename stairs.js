@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {hallPeer} from './hockey.js'
 import {blaster,gallery,grenade} from './arcade.js'
 import {makePedestrian} from './pedestrian.js'
 
@@ -55,10 +56,11 @@ export function stairwell(rink,blue){
  pickup.position.set(1.32,floor(cardZ)+.68,cardZ+1.05)
  scene.add(pickup)
  const targets=gallery(scene)
+ const peer=hallPeer(scene,blue)
  const player=makePedestrian(blue)
  player.visible=true;scene.add(player)
  let x,z,y,dist,gear
- function reset(){x=0;z=25;y=floor(z);dist=0}
+ function reset(paired){x=paired?(blue ? .55 : -.55):0;z=25;y=floor(z);dist=0;player.rotation.y=0}
  function near(){return Math.abs(z-cardZ)<1.85}
  function step(dt,forward,right,lift,crawl){
   const flying=lift||y>floor(z)+.21
@@ -81,7 +83,8 @@ export function stairwell(rink,blue){
   gear=kit
   kit.attach(player,scene,targets)
  }
- function render(renderer,aspect,owned,crawl,dab){
+ function render(renderer,aspect,owned,crawl,dab,other){
+  peer(other)
   pickup.visible=rack.visible=!owned
   for(const t of targets)t.visible=owned
   card.visible=ring.visible=!owned
@@ -94,5 +97,6 @@ export function stairwell(rink,blue){
   camera.lookAt(x,y+.45,z-1.9)
   renderer.render(scene,camera)
  }
- return {reset,near,step,render,equip}
+ function pose(){return {area:'stairs',x,y,z,yaw:-player.rotation.y,flying:y>floor(z)+.21}}
+ return {reset,near,step,render,equip,pose}
 }

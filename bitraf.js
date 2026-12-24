@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {walkingPeer} from './driver.js'
 import {angle,approach,flights} from './bitraf-access.mjs'
 import {plans,rectangles,rise,stair,indoorWalker,windowBays} from './bitraf-plan.mjs'
 
@@ -145,7 +146,7 @@ export function buildBitraf(scene,p,polygon,mesh){
  finish()
 }
 
-export function bitrafInterior(canvas,world){
+export function bitrafInterior(canvas,world,blue){
  // Fit the measured plan to the Blå footprint. The plan's left edge faces
  // the lane, and the top edge faces Brenneriveien.
  const facade=world.getObjectByName('bitraf-facade')
@@ -159,6 +160,7 @@ export function bitrafInterior(canvas,world){
  const {box,finish}=batch(scene)
  const walls=plans.map(rectangles)
  const walker=indoorWalker()
+ const peer=walkingPeer(scene,!blue)
  const m=n=>n/32
  function slab(x,z,w,d,y,h,color){box(m(x),y,m(z),m(w),h,m(d),color)}
  slab(535,403,910,604,-.09,.18,0x90999d)
@@ -259,13 +261,15 @@ export function bitrafInterior(canvas,world){
  slab(111,344,50,2,1.7,3.4,steel)
  finish()
  const ctx=canvas.getContext('2d')
- function render(renderer,aspect,tilt=0){
+ function render(renderer,aspect,tilt,other){
   const {x,z,y,yaw,level}=walker.state()
   camera.aspect=aspect;camera.updateProjectionMatrix()
   camera.position.set(m(x),y+1.55,m(z))
   const climbing=y>0&&y<rise
   camera.lookAt(m(x)+Math.sin(yaw),y+1.45-(climbing?.68*Math.cos(yaw):0),m(z)-Math.cos(yaw))
   camera.rotateX(tilt)
+  const visitor=other?.area==='bitraf'?other:null
+  peer(visitor,camera.position)
   camera.position.applyMatrix4(scene.matrixWorld)
   camera.quaternion.premultiply(scene.quaternion)
   // Swap the opaque street model for this player's interior for one viewport.
@@ -282,10 +286,19 @@ export function bitrafInterior(canvas,world){
   ctx.fillStyle='#ffbc36';ctx.fillRect(88,255,47,88)
   ctx.fillStyle='#acccd5';ctx.font='bold 23px sans-serif';ctx.textAlign='center'
   for(const [name,u,v] of plans[level].rooms)ctx.fillText(name,u,v+7)
+  if(visitor&&Number(visitor.y>rise/2)===level){
+   ctx.fillStyle=blue?'#ff4b22':'#39c4ff'
+   ctx.beginPath();ctx.arc(visitor.x*32,visitor.z*32,14,0,Math.PI*2);ctx.fill()
+   ctx.strokeStyle='white';ctx.lineWidth=3;ctx.stroke()
+  }
   ctx.translate(x,z);ctx.rotate(yaw)
   ctx.fillStyle='#bcff3c';ctx.beginPath();ctx.moveTo(0,-32);ctx.lineTo(20,18);ctx.lineTo(0,10);ctx.lineTo(-20,18);ctx.fill()
   ctx.restore()
   return climbing?'STAIRS   /   02 ↕ 03':'BITRAF   /   0'+(level+2)
  }
- return {...walker,render}
+ function pose(){
+  const {x,y,z,yaw}=walker.state()
+  return {area:'bitraf',x:m(x),y,z:m(z),yaw}
+ }
+ return {...walker,render,pose}
 }

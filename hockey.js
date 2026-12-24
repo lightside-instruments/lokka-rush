@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {walkingPeer} from './driver.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {HockeyMatch,levels} from './hockey-sim.mjs'
 
@@ -16,11 +17,11 @@ function line(parent,from,to,r,c){
  part.position.lerpVectors(a,b,.5)
  part.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.sub(a).normalize())
 }
-function skater(scene,home,goalie=false){
+function skater(scene,home,goalie=false,guest=false){
  const root=new T.Group(),torso=new T.Group()
  root.scale.setScalar(1.15)
  scene.add(root);root.add(torso)
- const jersey=home?0x145dff:0xf93429,dark=0x131e35,white=0xffffff
+ const jersey=guest?0x00ffcb:home?0x145dff:0xf93429,dark=0x131e35,white=0xffffff
  block(torso,.07,1.2,0,.52,.72,.76,jersey,.15).rotation.z=-.32
  block(torso,.01,.99,0,.56,.105,.76,white)
  block(torso,0,.84,0,.52,.31,.67,dark,.09)
@@ -60,6 +61,18 @@ function skater(scene,home,goalie=false){
   const pointer=mesh(root,new T.ConeGeometry(.21,.35,4),new T.MeshBasicMaterial({color:0x0045ff}),0,2.48,0)
   pointer.rotation.z=Math.PI
  }
+ if(guest){
+  root.name='skating-peer'
+  root.traverse(m=>{
+   if(!m.isMesh)return
+   m.material.transparent=true
+   m.material.opacity*=.55
+   m.material.depthWrite=false
+  })
+  // The two independent matches start at exactly the same faceoff spot.
+  const marker=mesh(root,new T.RingGeometry(1,1.12,48),new T.MeshBasicMaterial({color:0x008c70}),0,.026,0)
+  marker.rotation.x=-Math.PI/2
+ }
  return (p,t,checking)=>{
   root.visible=!!p
   if(!p)return
@@ -74,7 +87,21 @@ function skater(scene,home,goalie=false){
  }
 }
 
-export function hockeyView(rink,root,releaseControls){
+// The stairwell and the rink use the same local axes. The other skater
+// is a visual ghost and cannot affect this player's independent CPU match.
+export function hallPeer(scene,blue){
+ const walker=walkingPeer(scene,!blue)
+ let skate
+ return pose=>{
+  walker(pose?.area==='stairs'?pose:null)
+  if(pose?.area==='ice'){
+   skate??=skater(scene,false,false,true)
+   skate({...pose,heading:pose.yaw,vx:pose.speed,vz:0},performance.now()/1000,false)
+  }else skate?.(null)
+ }
+}
+
+export function hockeyView(rink,root,releaseControls,blue){
  const scene=new T.Scene(),camera=new T.OrthographicCamera()
  scene.background=new T.Color(0x172338)
  const arena=rink.clone()
@@ -84,6 +111,7 @@ export function hockeyView(rink,root,releaseControls){
  const sun=new T.DirectionalLight(0xfffaff,1.85)
  sun.position.set(5,9,4);scene.add(sun)
  block(scene,0,-.2,0,85,.3,46,0x374464)
+ const peer=hallPeer(scene,blue)
  const one=skater(scene,true),two=skater(scene,false)
  const rookie=skater(scene,false,true)
  const keeper={x:25.75,z:0,heading:Math.PI,vx:0,vz:0}
@@ -133,7 +161,8 @@ export function hockeyView(rink,root,releaseControls){
   }
   $('.levelChoices').append(button)
  }
- function render(renderer,aspect,second){
+ function render(renderer,aspect,second,other){
+  peer(other)
   const {home,away,puck,score,status,clock,owner}=match
   one(home,clock,match.check>.26);two(away,clock,false)
   shield.visible=match.shield>0
@@ -164,5 +193,10 @@ export function hockeyView(rink,root,releaseControls){
   $('.hockeyShot').textContent=owner===home?'Shoot':'Steal'
   $('.rematch').hidden=!over
  }
- return {start,render,step:(...args)=>{if(menu.hidden)match.step(...args)}}
+ function pose(){
+  if(!menu.hidden)return null
+  const {x,z,heading,vx,vz}=match.home
+  return {area:'ice',x,y:.11,z,yaw:heading,speed:Math.hypot(vx,vz)}
+ }
+ return {start,render,pose,step:(...args)=>{if(menu.hidden)match.step(...args)}}
 }

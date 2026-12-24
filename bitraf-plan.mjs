@@ -77,9 +77,9 @@ export function blocked(level,a,b){
 }
 export function indoorWalker(){
  let x,z,yaw,y
- function reset(floor=2){
-  if(floor===3){x=163;z=272;yaw=Math.PI/2;y=rise}
-  else{x=118;z=155;yaw=Math.PI;y=0}
+ function reset(floor=2,blue=false){
+  if(floor===3){x=blue?218:163;z=272;yaw=blue?-Math.PI/2:Math.PI/2;y=rise}
+  else{x=118;z=blue?209:155;yaw=blue?0:Math.PI;y=0}
  }
  reset()
  function move(a,b){

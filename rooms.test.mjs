@@ -54,6 +54,26 @@ test('race for two, finish, rematch, and disconnect',{timeout:10000},async t=>{
  const walk=await receive(blue,'move')
  assert.deepEqual(walk.parked,parked)
  assert.equal(walk.inside,true)
+ assert.equal(walk.indoor,null)
+ async function relay(indoor,inside=true){
+  const message={type:'move',round:1,index:0,x:-408,z:439,yaw:1,parked,inside,indoor}
+  const reply=receive(red,'move')
+  send(blue,message)
+  const move=await reply
+  assert.equal(move.x,message.x)
+  assert.equal(move.z,message.z)
+  return move.indoor
+ }
+ const bitraf={area:'bitraf',x:4,y:3.6,z:6,yaw:1,run:true}
+ assert.deepEqual(await relay({...bitraf,extra:'ignored'}),bitraf)
+ assert.deepEqual(await relay({...bitraf,y:1.8}),{...bitraf,y:1.8})
+ for(const bad of [{area:'unknown'},{x:null},{z:100},{y:-3},{yaw:'bad'}])
+  assert.equal(await relay({...bitraf,...bad}),null)
+ assert.equal(await relay(bitraf,false),null)
+ const hall={area:'stairs',x:0,y:2,z:20,yaw:0,dab:1,crawl:false,flying:false}
+ assert.deepEqual(await relay(hall),hall)
+ const ice={area:'ice',x:0,y:.11,z:-4,yaw:0,speed:3}
+ assert.deepEqual(await relay(ice),ice)
  send(red,{type:'move',round:1,index:0,x:-151,z:102,yaw:0,parked,altitude:24,crawl:true})
  const rooftop=await receive(blue,'move')
  assert.equal(rooftop.altitude,24)

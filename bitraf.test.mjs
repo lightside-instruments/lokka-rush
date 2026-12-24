@@ -76,3 +76,18 @@ test('each window fits the exterior wall and retains a solid walking boundary',(
   }
  }
 })
+
+test('two Bitraf arrivals have distinct positions facing each other on either floor',()=>{
+ const walker=indoorWalker()
+ for(const floor of [2,3]){
+  walker.reset(floor)
+  const red=walker.state()
+  walker.reset(floor,true)
+  const blue=walker.state()
+  const dx=blue.x-red.x,dz=blue.z-red.z
+  assert.ok(Math.hypot(dx,dz)>32)
+  assert.ok(dx*Math.sin(red.yaw)-dz*Math.cos(red.yaw)>0)
+  assert.ok(dx*Math.sin(blue.yaw)-dz*Math.cos(blue.yaw)<0)
+  for(let i=0;i<=32;i++)assert.ok(!blocked(red.level,red.x+dx*i/32,red.z+dz*i/32))
+ }
+})

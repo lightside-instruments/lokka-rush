@@ -52,7 +52,7 @@ On **Hacker**, hit the force field on the right goal three times. All three shot
 
 You play in blue and attack the goal on the right. Skate with **WASD** or **arrow keys** and press **Space** to shoot or steal. The first to three goals wins. Choose a rematch or leave with **Escape**, **E** or **Leave ice**. Back outside, **R** returns you to your parked car.
 
-Each player gets an independent match against the computer. In split screen use **WASD** and **Space** on the left, **arrows** and **Enter** on the right. Player two uses **O** to enter and leave. The solo race clock pauses on the ice. Multiplayer races continue.
+Both players can see each other in the stairwell. On the ice, a translucent green skater shows the other player’s position. Each player gets an independent match against the computer, so the green skater cannot affect the puck or score. In split screen use **WASD** and **Space** on the left, **arrows** and **Enter** on the right. Player two uses **O** to enter and leave. The solo race clock pauses on the ice. Multiplayer races continue.
 
 ## Drive to Blå
 
@@ -80,5 +80,7 @@ Choose **Bitraf entrance** from the solo pause menu or open `#bitraf` on Brenner
 * For **floor 3**, take the first right on the bridge, climb the second flight and turn left above the chandelier into room 301.
 
 Walk with **W/S**, turn with **A/D** and run with **Shift**. The arrows also work. Walk up to a window to see the city. Drag up or down to tilt the view and release to look straight ahead. The yellow stairs on the floor map connect the two floors indoors. **E** or **Escape** returns you to the exterior landing on your current floor. Split-screen Blue uses **O** to leave.
+
+In split-screen and LAN races, both players can see each other inside Bitraf. The floor map marks the other player in their team color when you are on the same floor.
 
 The unfurnished interiors follow the BV9 measured plans for andre and tredje etasje. Room outlines and openings are approximate. Window spacing, the exterior and the 3.6 m floor height are game interpretations.
