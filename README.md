@@ -6,6 +6,9 @@ Drive with WASD or the arrow keys. Hold Space to brake and turn more sharply. R 
 
 ## Development
 
+For a Git checkout, run `git submodule update --init --recursive` to get the
+pinned Bitraf room models. The release ZIP already includes them.
+
 Run `npm ci` and `npm run dev` for local development. Run `npm run build` to rebuild dist/ and the standalone HTML file.
 
 ## Geography
@@ -83,4 +86,25 @@ Walk with **W/S**, turn with **A/D** and run with **Shift**. The arrows also wor
 
 In split-screen and LAN races, both players can see each other inside Bitraf. The floor map marks the other player in their team color when you are on the same floor.
 
-The unfurnished interiors follow the BV9 measured plans for andre and tredje etasje. Room outlines and openings are approximate. Window spacing, the exterior and the 3.6 m floor height are game interpretations.
+The interiors follow the BV9 measured plans for andre and tredje etasje. Room outlines and openings are approximate. Window spacing, the exterior and the 3.6 m floor height are game interpretations.
+
+## Developing Bitraf rooms
+
+Room 217 contains two desks and a Spark device with its product box. Its former doorway to room 216 is closed.
+
+The first independent interior lives in [bitraf/217](bitraf/217/README.md).
+Edit its [model](bitraf/217/index.mjs) and open `/#bitraf-217` on the game
+development server to walk through it. The standalone editor preview at
+`/bitraf/217/preview.html` also works when the directory is its own repository.
+
+The game owns the shared building shell. Each room supplies its interior in local
+metres. To add another rectangular room, register its inner wall faces, level
+and preview position in [bitraf/rooms.mjs](bitraf/rooms.mjs). Place its
+`index.mjs` under `bitraf/<room number>/`, either as tracked files or as a
+checkout of the room repository. Use the same exports as 217. The preview
+uses BV9 drawing coordinates and a yaw in radians. Level 0 is floor 2.
+
+Vite discovers installed rooms at build time. A missing module leaves the
+base room empty. Run `npm test` and `npm run build` from the game root after
+updating a module. The offline HTML includes the installed models. All LAN
+players should load the same build so their collision boundaries agree.

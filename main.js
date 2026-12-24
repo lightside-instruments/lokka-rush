@@ -1,3 +1,4 @@
+import {roomPreview} from './bitraf/rooms.mjs'
 import {bitrafInterior} from './bitraf.js'
 import {approach,outside,landing,flights} from './bitraf-access.mjs'
 import * as T from 'three'
@@ -128,18 +129,22 @@ function driver(root,id){
   if(!parked||altitude)return null
   return entrances.find(d=>Math.hypot(x-d.point.x,z-d.point.z)<7)
  }
- function atBitraf(){
+ function atBitraf(preview){
   const start=approach(-12.6,5.35)
   parked={x:-424.8,z:425.7,yaw:2.57}
   x=start.x;z=start.z;yaw=camYaw=start.yaw
   altitude=speed=steer=stride=dabTime=0
   crawl=parking=false;dirty=true
+  if(preview)openOffice(preview.level+2,preview)
  }
  function enterOffice(){
   if(!parked||inside||!onMetal()||!outside(x,z).door)return
+  openOffice(outside(x,z).door)
+ }
+ function openOffice(floor,preview){
   releaseControls()
   office??=bitrafInterior($('.floorPlan'),scene,id===1)
-  office.reset(outside(x,z).door,id===1)
+  office.reset(floor,id===1,preview)
   inOffice=inside=true;dirty=true
   root.classList.add('playing','office')
   document.body.classList.add('iceActive')
@@ -191,6 +196,7 @@ function driver(root,id){
   inside=false;dirty=true;shot=false
   if(inOffice){
    if(lookPointer!==null)root.releasePointerCapture(lookPointer)
+   if(location.hash.startsWith('#bitraf-'))history.replaceState(null,'',location.pathname+location.search)
    inOffice=false;root.classList.remove('office')
    const point=landing(office.state().level+2)
    x=point.x;z=point.z;altitude=point.height;yaw=camYaw=point.yaw
@@ -848,15 +854,15 @@ function driveBlaa(){
 $('#driveBlaa').onclick=driveBlaa
 $('#visit').onclick=()=>visit('school')
 $('#pitch').onclick=()=>visit('daelenenga')
-function toBitraf(){
+function toBitraf(preview){
  if(mode!=='solo'||socket||drivers[0].state().inside)return
  if(visiting)closeLandmark()
  dialog.close();keys.clear()
  if(drivers[0].state().finished)setup('solo')
- drivers[0].atBitraf()
+ drivers[0].atBitraf(preview)
  $('footer').style.opacity=0
 }
-$('#bitraf').onclick=toBitraf
+$('#bitraf').onclick=()=>toBitraf()
 function toIce(){
  if(mode!=='solo'||socket)return
  if(visiting)closeLandmark()
@@ -923,7 +929,10 @@ function renderLandmark(){
 setup('solo')
 function visitFromLink(){
  const key=location.hash.slice(1)
- if(key==='bitraf'){
+ const room=key.match(/^bitraf-(\d+)$/)
+ if(room&&roomPreview(room[1])){
+  toBitraf(roomPreview(room[1]))
+ }else if(key==='bitraf'){
   history.replaceState(null,'',location.pathname+location.search)
   toBitraf()
  }else if(key==='hockey'){

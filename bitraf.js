@@ -1,8 +1,11 @@
 import * as T from 'three'
+import {mountRooms} from './bitraf/rooms.mjs'
 import {walkingPeer} from './driver.js'
 import {angle,approach,flights} from './bitraf-access.mjs'
 import {plans,rectangles,rise,stair,indoorWalker,windowBays} from './bitraf-plan.mjs'
 
+// Eager imports keep room code in the offline HTML bundle.
+const roomModules=import.meta.glob('./bitraf/*/index.mjs',{eager:true})
 const steel=0x334453,galvanized=0x9bafbc,amber=0xffb129,teal=0x008c87
 function batch(parent){
  const pieces=[],dummy=new T.Object3D()
@@ -159,7 +162,7 @@ export function bitrafInterior(canvas,world,blue){
  scene.updateMatrixWorld()
  const {box,finish}=batch(scene)
  const walls=plans.map(rectangles)
- const walker=indoorWalker()
+ const walker=indoorWalker(mountRooms(scene,roomModules))
  const peer=walkingPeer(scene,!blue)
  const m=n=>n/32
  function slab(x,z,w,d,y,h,color){box(m(x),y,m(z),m(w),h,m(d),color)}

@@ -14,7 +14,7 @@ test('walk up from 201, stop at the lift wall, and descend to the entrance',()=>
  assert.ok(walker.state().z>106&&walker.state().z<155)
 })
 
-for(const [level,plan] of plans.entries())test('floor '+(level+2)+' has a route to every room and a closed perimeter',()=>{
+for(const [level,plan] of plans.entries())test('floor '+(level+2)+' has the expected room access and a closed perimeter',()=>{
  const start=level?[118,354]:[118,154]
  const visited=new Set(),queue=[start]
  for(const [x,z] of queue){
@@ -27,7 +27,8 @@ for(const [level,plan] of plans.entries())test('floor '+(level+2)+' has a route 
  }
  for(const [name,x,z] of plan.rooms){
   const a=Math.round((x-2)/4)*4+2,b=Math.round((z-2)/4)*4+2
-  assert.ok(visited.has(a*1000+b),'unreachable room '+name)
+  // The former door behind the second desk was the only entrance to 216.
+  assert.equal(visited.has(a*1000+b),name!==216,'unexpected access to room '+name)
  }
 })
 
@@ -90,4 +91,49 @@ test('two Bitraf arrivals have distinct positions facing each other on either fl
   assert.ok(dx*Math.sin(blue.yaw)-dz*Math.cos(blue.yaw)<0)
   for(let i=0;i<=32;i++)assert.ok(!blocked(red.level,red.x+dx*i/32,red.z+dz*i/32))
  }
+})
+
+import {Group, Box3} from 'three'
+import {mountRooms,roomPreview} from './bitraf/rooms.mjs'
+
+test('optional room modules place local geometry and collisions once per view',()=>{
+ const parent=new Group()
+ const path='./bitraf/217/index.mjs'
+ const empty=mountRooms(parent,{})
+ assert.equal(parent.children.length,0)
+ const model={size:{width:197/32,depth:118/32,height:3.44},build({block}){
+  block(1,1,2,2)
+ }}
+ const obstacles=mountRooms(parent,{[path]:model})
+ assert.equal(blocked(0,328,157,empty),false)
+ assert.equal(blocked(0,328,157,obstacles),true)
+ assert.equal(blocked(1,328,157,obstacles),false)
+ const walker=indoorWalker(obstacles)
+ walker.reset(2,false,{x:328,z:157,yaw:0,level:0})
+ assert.equal(walker.state().x,118)
+ walker.reset(2,false,roomPreview(217))
+ assert.equal(walker.state().x,455)
+ assert.throws(()=>mountRooms(parent,{[path]:{...model,build({block}){block(-1,0,1,1)}}}),RangeError)
+})
+
+test('room 217 has a solid wall to 216 and open doors to 215 and 203',()=>{
+ for(let z=125;z<=154;z++)assert.equal(blocked(0,480,z),true)
+ assert.equal(blocked(0,480,198),false)
+ assert.equal(blocked(0,455,230),false)
+ assert.deepEqual(plans[0].doors.vertical[480][0],[215,217])
+})
+
+test('room 217 renders within the floor plan and leaves the doors open',async t=>{
+ const path='./bitraf/217/index.mjs'
+ const {existsSync}=await import('node:fs')
+ if(!existsSync(new URL(path,import.meta.url)))return t.skip('Room 217 is not installed')
+ const model=await import(path)
+ const parent=new Group()
+ const obstacles=mountRooms(parent,{[path]:model})
+ const bounds=new Box3().setFromObject(parent)
+ assert.ok(!bounds.isEmpty())
+ assert.ok(bounds.min.x>=280/32-1e-5&&bounds.max.x<=477/32+1e-5)
+ assert.ok(bounds.min.z>=109/32-1e-5&&bounds.max.z<=227/32+1e-5)
+ for(const [x,z] of [[455,218],[469,198]])
+  assert.equal(blocked(0,x,z,obstacles),false)
 })

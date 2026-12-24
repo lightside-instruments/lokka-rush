@@ -5,7 +5,7 @@ export const plans=[
  {
   doors:{
    horizontal:{318:[[220,219]],230:[['03 ↑',201],[203,202],[203,217]],403:[['204/205',203],['204/205',203],null,[212,203],[211,203],[210,203],[228,220]],557:[[206,209],[206,209]],600:[[230,220]]},
-   vertical:{480:[[216,217],[215,217],[214,203],[213,203]],432:[[203,218]],384:[[208,'204/205'],[206,'204/205']],825:[[220,229]],877:[[226,220],[221,220],[224,220],[225,220]]}
+   vertical:{480:[[215,217],[214,203],[213,203]],432:[[203,218]],384:[[208,'204/205'],[206,'204/205']],825:[[220,229]],877:[[226,220],[221,220],[224,220],[225,220]]}
   },
   horizontal:[
    [106,81,988],[704,81,988],[375,81,155],[438,81,206],
@@ -17,7 +17,7 @@ export const plans=[
   ],
   vertical:[
    [81,106,375,438,704],[988,106,704],[181,106,230],[277,106,230],
-   [480,106,125,154,184,213,246,275,300,328,344],[584,106,344],
+   [480,106,184,213,246,275,300,328,344],[584,106,344],
    [382,230,344],[432,230,274,302,344],[155,375,438],[205,403,438],[316,403,424],
    [384,403,510,539,586,615,704],[454,403,489],[518,403,489],[480,489,557],
    [586,403,704],[825,403,561,598,600],[881,600,704],[877,318,364,392,415,443,464,492,514,543,553],[976,407,449]
@@ -72,12 +72,17 @@ export function rectangles(plan){
  return out
 }
 const blockers=plans.map(rectangles)
-export function blocked(level,a,b){
- return blockers[level].some(([l,t,r,d])=>a>l-6&&a<r+6&&b>t-6&&b<d+6)
+export function blocked(level,a,b,obstacles){
+ const overlaps=([l,t,r,d])=>a>l-6&&a<r+6&&b>t-6&&b<d+6
+ return blockers[level].some(overlaps)||!!obstacles?.[level].some(overlaps)
 }
-export function indoorWalker(){
+export function indoorWalker(obstacles){
  let x,z,yaw,y
- function reset(floor=2,blue=false){
+ function reset(floor=2,blue=false,preview){
+  if(preview&&!blocked(preview.level,preview.x,preview.z,obstacles)){
+   x=preview.x;z=preview.z;yaw=preview.yaw;y=preview.level*rise
+   return
+  }
   if(floor===3){x=blue?218:163;z=272;yaw=blue?-Math.PI/2:Math.PI/2;y=rise}
   else{x=118;z=blue?209:155;yaw=blue?0:Math.PI;y=0}
  }
@@ -91,7 +96,7 @@ export function indoorWalker(){
   if(!inFlight&&a<right&&b>=end&&b<372&&height===0)return
   if(!inFlight&&a<right&&b<=start&&b>228&&height===rise)return
   const level=height>rise/2?1:0
-  if(blocked(level,a,b))return
+  if(blocked(level,a,b,obstacles))return
   x=a;z=b;y=height
  }
  function step(dt,forward,turn,run){
