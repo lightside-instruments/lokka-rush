@@ -4,6 +4,8 @@ Open LokkaRush.html in a WebGL 2 browser. No server or internet connection is ne
 
 Drive with WASD or the arrow keys. Hold Space to brake and turn more sharply. R returns you to the last gate while the timer keeps running. Escape or P pauses the game and lets you restart. On touchscreens use the on-screen arrows, R, and pause button.
 
+Press **P** to see the source for your location. The default is [Løkka Rush](https://github.com/lsi-martin/lokka-rush). In Bitraf room 217, the link switches to the room model’s repository. Split screen shows both sources when players are in locations with different repositories. Library and tool links are always available. Links open in a new tab and require internet access.
+
 ## Development
 
 For a Git checkout, run `git submodule update --init --recursive` to get the
@@ -90,7 +92,7 @@ The interiors follow the BV9 measured plans for andre and tredje etasje. Room ou
 
 ## Developing Bitraf rooms
 
-Room 217 contains two desks and a Spark device with its product box. Its former doorway to room 216 is closed.
+Room 217 includes two window desks, a Spark device and its product box, a Tektronix 11801B and a separate electronics workbench. The side door leads to the combined room 215/216.
 
 The first independent interior lives in [bitraf/217](bitraf/217/README.md).
 Edit its [model](bitraf/217/index.mjs) and open `/#bitraf-217` on the game
@@ -103,6 +105,10 @@ and preview position in [bitraf/rooms.mjs](bitraf/rooms.mjs). Place its
 `index.mjs` under `bitraf/<room number>/`, either as tracked files or as a
 checkout of the room repository. Use the same exports as 217. The preview
 uses BV9 drawing coordinates and a yaw in radians. Level 0 is floor 2.
+
+To override the default source link, add a repository link with the room's
+`data-room` number alongside the room 217 link in [index.html](index.html).
+The pause menu uses the registered room boundaries to select the link.
 
 Vite discovers installed rooms at build time. A missing module leaves the
 base room empty. Run `npm test` and `npm run build` from the game root after

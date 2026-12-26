@@ -1,4 +1,4 @@
-import {roomPreview} from './bitraf/rooms.mjs'
+import {inRoom,roomPreview} from './bitraf/rooms.mjs'
 import {bitrafInterior} from './bitraf.js'
 import {approach,outside,landing,flights} from './bitraf-access.mjs'
 import * as T from 'three'
@@ -622,6 +622,7 @@ function movement(){
 return {car,root,gate,gesture,place,render,restart,drive,indoorPose,movement,toggleCar,atBitraf,atEntrance,shoot,leaveIce,weaponKey,clearFire,
  firing:()=>armed()&&(kit.active()||launch||rifle||burst||touchMini),
  reset(){if(!finished&&!inside){if(parked)returnToCar();else reset()}},
+ inRoom:number=>inOffice&&inRoom(number,office.state()),
  state:()=>({x,z,yaw,index,time,finished,running,parked,altitude,crawl,dabTime,onSteps,inOffice,inside:inside||remoteInside}),
  follow(m,dt){
   const changed=!!parked!==!!m.parked
@@ -659,7 +660,20 @@ function setup(kind,player=0,route=raceGates){
  $('#signal').textContent=''
  resize()
 }
+const defaultSource=dialog.querySelector('[data-default-source]')
+const roomSources=[...dialog.querySelectorAll('a[data-room]')]
+function sourceFor(driver){
+ return roomSources.find(link=>driver.inRoom(link.dataset.room))??defaultSource
+}
+function updateRoomLinks(){
+ const primary=sourceFor(drivers[seat])
+ const secondary=mode==='split'?sourceFor(drivers[1-seat]):null
+ for(const link of [defaultSource,...roomSources]){
+  link.hidden=link!==primary&&link!==secondary
+ }
+}
 function show(title,message,buttons){
+ updateRoomLinks()
  drivers.forEach(d=>d.clearFire())
  keys.clear()
  $('#menuIP').hidden=mode==='split'||seat===1||title==='INVITE BLUE'||!addresses
@@ -983,6 +997,7 @@ function frame(now){
    dt-=step
   }
   if(online){
+   if(dialog.open)updateRoomLinks()
    if(remote)drivers[1-seat].follow(remote,elapsed)
    if(now-sent>40&&socket?.readyState===1&&times[seat]===null&&socket.bufferedAmount<4096){
     socket.send(JSON.stringify(drivers[seat].movement()));sent=now

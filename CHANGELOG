@@ -1,3 +1,14 @@
+lokka-rush (0.6) trixie; urgency=medium
+
+  * Include lsi-office-3d-model 0.3 in Bitraf room 217 with the electronics
+    workbench, test equipment, storage and overhead fittings.
+  * Join rooms 215 and 216 and update the map, door signs and walking paths.
+  * Link to the current location's source from the pause menu. Show the
+    room 217 repository inside the lab and Løkka Rush elsewhere.
+  * Test the room boundaries and access to the combined space.
+
+ -- Vladimir Vassilev <vladimir@lightside-instruments.com>  Sun, 27 Dec 2026 00:45:46 +0100
+
 lokka-rush (0.5) trixie; urgency=medium
 
   * Load independent Bitraf room interiors with local coordinates and

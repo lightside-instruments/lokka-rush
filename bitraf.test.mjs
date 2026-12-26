@@ -27,8 +27,7 @@ for(const [level,plan] of plans.entries())test('floor '+(level+2)+' has the expe
  }
  for(const [name,x,z] of plan.rooms){
   const a=Math.round((x-2)/4)*4+2,b=Math.round((z-2)/4)*4+2
-  // The former door behind the second desk was the only entrance to 216.
-  assert.equal(visited.has(a*1000+b),name!==216,'unexpected access to room '+name)
+  assert.ok(visited.has(a*1000+b),'cannot reach room '+name)
  }
 })
 
@@ -94,7 +93,17 @@ test('two Bitraf arrivals have distinct positions facing each other on either fl
 })
 
 import {Group, Box3} from 'three'
-import {mountRooms,roomPreview} from './bitraf/rooms.mjs'
+import {inRoom,mountRooms,roomPreview} from './bitraf/rooms.mjs'
+
+test('room source links follow the walker across doors and floors',()=>{
+ const start=roomPreview(217)
+ assert.ok(inRoom('217',start))
+ for(const outside of [{x:478},{x:279},{z:228},{z:108},{level:1}]){
+  assert.equal(inRoom('217',{...start,...outside}),false)
+ }
+ assert.equal(inRoom('217',null),false)
+ assert.equal(inRoom('unknown',start),false)
+})
 
 test('optional room modules place local geometry and collisions once per view',()=>{
  const parent=new Group()
@@ -116,11 +125,13 @@ test('optional room modules place local geometry and collisions once per view',(
  assert.throws(()=>mountRooms(parent,{[path]:{...model,build({block}){block(-1,0,1,1)}}}),RangeError)
 })
 
-test('room 217 has a solid wall to 216 and open doors to 215 and 203',()=>{
+test('room 217 connects to merged 215/216 through one door and still opens to 203',()=>{
  for(let z=125;z<=154;z++)assert.equal(blocked(0,480,z),true)
- assert.equal(blocked(0,480,198),false)
+ for(let x=455;x<=532;x++)assert.equal(blocked(0,x,198),false)
+ for(let z=139;z<=198;z++)assert.equal(blocked(0,532,z),false)
+ for(let x=495;x<=569;x++)assert.equal(blocked(0,x,172),false)
  assert.equal(blocked(0,455,230),false)
- assert.deepEqual(plans[0].doors.vertical[480][0],[215,217])
+ assert.deepEqual(plans[0].doors.vertical[480][0],['215/216',217])
 })
 
 test('room 217 renders within the floor plan and leaves the doors open',async t=>{

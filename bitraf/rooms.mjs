@@ -11,6 +11,13 @@ export function roomPreview(number) {
   return room?.preview && {...room.preview, level: room.level}
 }
 
+export function inRoom(number,position) {
+  const room = placements[number]
+  return !!room && position?.level === room.level &&
+    position.x >= room.left && position.x <= room.right &&
+    position.z >= room.top && position.z <= room.bottom
+}
+
 export function mountRooms(parent, modules) {
   const obstacles = [[], []]
   for (const [number, room] of Object.entries(placements)) {

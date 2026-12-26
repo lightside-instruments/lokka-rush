@@ -13,7 +13,7 @@ button{cursor:pointer;background:#ffffff1c;color:white;border:0;border-radius:9p
 button:hover,button:active,#resume{background:var(--lime);color:#101a2a}
 aside{left:30px;bottom:48px;width:184px;text-align:center}#map{width:100%;border:4px solid #ffffffae;border-radius:50%;box-shadow:0 3px 14px #17213266}
 #street{margin:-18px auto 0;position:relative;padding:7px 14px;width:max-content;font-size:13px;border-radius:20px}
-a{left:28px;bottom:12px;font:11px Arial;color:white;text-shadow:0 1px 3px #000}
+body>a{left:28px;bottom:12px;font:11px Arial;color:white;text-shadow:0 1px 3px #000}
 footer{bottom:28px;left:50%;transform:translateX(-50%);display:flex;gap:20px;padding:13px 17px;font-size:13px;white-space:nowrap;transition:opacity .5s}
 kbd{display:inline-block;padding:4px 6px;border:1px solid #ffffff80;border-bottom-width:3px;border-radius:5px;font:700 11px Arial;margin-right:3px}
 #dial{width:174px;aspect-ratio:1;bottom:30px;right:30px;background:var(--panel);border-radius:100%;text-align:center;box-shadow:0 4px 14px #10203044}
@@ -27,7 +27,7 @@ nav{display:none}
 footer{display:none}nav{display:flex;bottom:22px;left:3%;right:3%;gap:6px;justify-content:center}nav button{padding:16px 5vw;touch-action:none}
 aside{width:120px;left:10px;bottom:96px}#street{font-size:11px}#dial{transform:scale(.65);transform-origin:bottom right;bottom:96px;right:12px}
 header{transform:scale(.63);transform-origin:top left;top:16px;left:12px}#stats{transform:scale(.62);transform-origin:top right;top:12px;right:10px}
-a{font-size:9px;bottom:4px;left:10px}}
+body>a{font-size:9px;bottom:4px;left:10px}}
 @media(max-height:500px){aside,#dial{bottom:20px}aside{width:95px}nav{left:110px;right:120px}nav button{padding:12px 3vw}}
 .hud{inset:0;pointer-events:none;overflow:hidden}
 .hud>*{position:absolute}
@@ -157,3 +157,10 @@ body:not(.split) .hockeyHint{display:none}
 @container(max-width:700px){.office .hockeyMessage{top:75px;left:auto;right:15px;transform:none}}
 
 .hud.office{pointer-events:auto;touch-action:none}
+
+.repositories{margin-top:14px;padding-top:12px;border-top:1px solid #ffffff29}
+.repositories small{text-transform:uppercase;margin-bottom:4px}
+.repositories div{display:flex;flex-wrap:wrap;justify-content:center;column-gap:16px}
+.repositories a{color:white;font-size:14px;padding:6px 0;text-underline-offset:3px}
+.repositories div:last-child a{font-size:13px;color:#bed0e3}
+.repositories a:is(:hover,:focus-visible){color:var(--lime)}
