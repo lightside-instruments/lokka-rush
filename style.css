@@ -164,3 +164,12 @@ body:not(.split) .hockeyHint{display:none}
 .repositories a{color:white;font-size:14px;padding:6px 0;text-underline-offset:3px}
 .repositories div:last-child a{font-size:13px;color:#bed0e3}
 .repositories a:is(:hover,:focus-visible){color:var(--lime)}
+.hockeyUI .officeControls,.hockeyUI .roomActions{display:none}
+.office .officeControls{display:flex;align-items:flex-end;flex-direction:column;gap:6px;right:14px;top:14px}
+.officeControls button{background:var(--panel);font-size:13px;padding:9px 12px}
+.officeControls button:hover{background:var(--lime);color:#101a2a}
+.office .leaveIce{top:100px}
+@container(max-width:700px){.office .hockeyMessage{top:102px}.office .leaveIce{top:144px}}
+.office .roomActions{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;bottom:88px;left:0;right:0;pointer-events:none}
+.roomActions button{background:var(--lime);color:#101a2a;white-space:nowrap;box-shadow:0 3px 12px #101a2a66}
+@media(min-width:901px) and (pointer:fine){.office .roomActions{bottom:28px}}

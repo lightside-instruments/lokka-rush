@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {mountRooms} from './bitraf/rooms.mjs'
+import {mountRooms,roomBounds,inRoom} from './bitraf/rooms.mjs'
 import {walkingPeer} from './driver.js'
 import {angle,approach,flights} from './bitraf-access.mjs'
 import {plans,rectangles,rise,stair,indoorWalker,windowBays} from './bitraf-plan.mjs'
@@ -17,6 +17,7 @@ function batch(parent){
   const m=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),pieces.length)
   pieces.forEach(([a,b],i)=>{m.setMatrixAt(i,a);m.setColorAt(i,b)})
   m.castShadow=m.receiveShadow=true;parent.add(m)
+  return m
  }
  return {box,finish}
 }
@@ -28,6 +29,7 @@ function panel(parent,x,y,z,w,h,draw,rotation=0,width=512){
  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}))
  m.position.set(x,y,z);m.rotation.y=rotation;parent.add(m)
+ return m
 }
 function sign(parent,x,y,z,w,label,bg='#142936',rotation=0){
  panel(parent,x,y,z,w,w/4,(g,W,H)=>{
@@ -37,6 +39,74 @@ function sign(parent,x,y,z,w,label,bg='#142936',rotation=0){
   g.fillText(label,W/2,H*.75,W-46)
  },rotation)
 }
+// Project plan coordinates onto the street wall. The facade is traced
+// toward the stairs, opposite to the local X axis of the window wall.
+function streetLab(wall,width){
+ const room=roomBounds(217)
+ const scale=width/(988-81)
+ const along=x=>width/2-(x-81)*scale
+ const panes=windowBays(room.level,true,106)
+  .filter(x=>x>room.left&&x<room.right)
+  .map(x=>({u:along(x),half:26*scale})).sort((a,b)=>a.u-b.u)
+ const lab=new T.Group()
+ lab.name='217 street interior'
+ lab.rotation.y=Math.PI
+ lab.scale.set(scale*32,1,20.25*32/(704-104))
+ lab.position.set(along(0),rise,lab.scale.z*106/32)
+ wall.add(lab)
+ const switches=[]
+ const path='./bitraf/217/index.mjs'
+ mountRooms(lab,{[path]:roomModules[path]},switches)
+ const {box,finish}=batch(lab)
+ const left=room.left/32,right=room.right/32,back=room.bottom/32
+ const mid=(left+right)/2,depth=(room.bottom-room.top)/32
+ const center=back-depth/2
+ // Clip the shared floor plan to the three walls behind the windows.
+ for(const [l,t,r,b] of rectangles(plans[room.level])){
+  if(t<room.top&&b<=room.top)continue
+  const x0=Math.max(room.left-6,l),x1=Math.min(room.right+6,r)
+  const z0=Math.max(room.top,t),z1=Math.min(room.bottom+6,b)
+  if(x1<=x0||z1<=z0)continue
+  const x=(x0+x1)/64,z=(z0+z1)/64,w=(x1-x0)/32,d=(z1-z0)/32
+  box(x,1.72,z,w,3.44,d,0xe5e2d6)
+  box(x,.46,z,w+.002,.92,d+.002,0x548482)
+  box(x,.95,z,w+.003,.065,d+.003,teal)
+ }
+ // Recessed corridor surfaces behind the two operable doors.
+ box(mid,1.72,back+1.6,right-left+3.2,3.44,.08,0xcecbbf)
+ box(right+1.6,1.72,center+1,.08,3.44,depth+2,0xcecbbf)
+ box(mid,-.045,center+1,right-left+3.2,.08,depth+2,0x90999d)
+ box(mid,2.92,back+.09,right-left,1.04,.16,0xe5e2d6)
+ box(right+.09,2.92,center,.16,1.04,depth,0xe5e2d6)
+ box(mid,3.48,center,right-left,.08,depth,0xcccac4)
+ const lining=finish()
+ const peers=[walkingPeer(lab,false),walkingPeer(lab,true)]
+ let lit=true
+ const hinges=new Map()
+ function update(off,doors,other,blue){
+  for(const door of doors){
+   if(!hinges.has(door.id))hinges.set(door.id,hingedDoor(lab,door))
+   hinges.get(door.id).rotation.y=door.angle()
+  }
+  const on=!off.has('217')
+  if(lit!==on){
+   lit=on
+   lining.material.color.setScalar(on?1:.16)
+   for(const light of switches)light.setLight(on)
+  }
+  const visible=other?.area==='bitraf'&&other.y===0&&inRoom(217,{level:0,x:other.x*32,z:other.z*32})
+  peers.forEach((peer,i)=>peer(visible&&i===Number(blue)?other:null))
+ }
+ function camera(view,close){
+  const u=(panes[0].u+panes[1].u)/2
+  const local=(x,y,z)=>wall.localToWorld(new T.Vector3(x,y,z))
+  view.position.copy(close?local(panes[1].u+.44,5.35,1.45):local(u+.36,5.34,4.15))
+  view.lookAt(close?local(panes[1].u-.23,4.96,-.86):local(u,4.94,0))
+  view.fov=close?59:52
+ }
+ return {panes,update,camera}
+}
+
 export function buildBitraf(scene,p,polygon,mesh){
  const facade=new T.Group()
  facade.name='bitraf-facade'
@@ -49,22 +119,46 @@ export function buildBitraf(scene,p,polygon,mesh){
   wall.position.set((a+x)/2,0,(b+z)/2);wall.rotation.y=-Math.atan2(b-z,a-x)
   facade.add(wall)
   const {box,finish}=batch(wall)
-  box(0,7.2,0,w,7.2,.12,0x984b32)
+  const street=i===3?streetLab(wall,w):null
+  if(street)facade.userData.streetLab=street
+  const panes=street?.panes??[]
+  const sill=rise+.88,head=rise+2.84
+  let cursor=-w/2
+  function brick(end){
+   if(end>cursor)box((end+cursor)/2,7.2,0,end-cursor,7.2,.12,0x984b32)
+  }
+  for(const {u,half} of panes){
+   brick(u-half)
+   cursor=u+half
+   box(u,(rise+sill)/2,0,2*half,sill-rise,.12,0x984b32)
+   box(u,(head+10.8)/2,0,2*half,10.8-head,.12,0x984b32)
+   for(const offset of [-1,-1/3,1/3,1])box(u+offset*half,rise+1.86,.09,.048,2.01,.15,steel)
+   for(const h of [.88,1.57,2.18,2.84])box(u,rise+h,.09,2*half+.05,.048,.15,steel)
+   box(u,sill-.065,.14,2*half+.19,.13,.39,0xcebca6)
+   const glass=new T.Mesh(new T.PlaneGeometry(2*half,head-sill),
+    new T.MeshBasicMaterial({color:0x9ad4eb,transparent:true,opacity:.068,depthWrite:false}))
+   glass.position.set(u,(sill+head)/2,.074)
+   wall.add(glass)
+  }
+  brick(w/2)
   box(0,10.82,0,w+.1,.22,.45,steel)
   if(w>2){
-   panel(wall,0,7.2,.065,w,7.2,(g,W,H)=>{
+   const bricks=panel(wall,0,7.2,.065,w,7.2,(g,W,H)=>{
     g.fillStyle='#bd8b72';g.fillRect(0,0,W,H)
     const unit=H/60
     for(let j=0;j<60;j++)for(let k=-1;k<W/unit/2.6;k++){
      g.fillStyle=['#964731','#ae573b','#9e4e39','#ad5b45'][Math.abs(j*13+k*7+j*k)%4]
      g.fillRect((k*2.6+j%2*1.3)*unit,j*unit,unit*2.6-1,unit-1)
     }
+    for(const {u,half} of panes)g.clearRect((.5+(u-half)/w)*W,(10.8-head)*H/7.2,2*half*W/w,(head-sill)*H/7.2)
    },0,Math.round(w*64))
+   if(street)bricks.material.alphaTest=.5
    const n=Math.round(w/3.1)
    for(let j=0;j<n;j++){
     const u=w*((j+.5)/n-.5)
     box(u-w/n/2,7.2,.1,.32,7.2,.25,0x843924)
     for(let f=1;f<3;f++){
+     if(f===1&&panes.some(pane=>Math.abs(u-pane.u)<w/n/2))continue
      // Leave clear bays for the street door and the upper landing.
      if((i===3&&f===1&&u>w/2-3)||(f===2&&((i===4&&u>w/2-2)||(i===5&&u<2-w/2))))continue
      const h=f*rise+1.84
@@ -149,7 +243,30 @@ export function buildBitraf(scene,p,polygon,mesh){
  finish()
 }
 
-export function bitrafInterior(canvas,world,blue){
+function hingedDoor(scene,door){
+ const hinge=new T.Group()
+ hinge.position.set(door.x/32,0,door.z/32)
+ scene.add(hinge)
+ const {box,finish}=batch(hinge)
+ const width=door.length/32
+ box(0,1.18,width/2,.044,2.34,width,0xc59563)
+ for(const side of [-1,1]){
+  const face=side*.024
+  // Oak rails around a recessed panel, kick plate and brushed lever.
+  for(const edge of [.045,width-.045])box(face,1.18,edge,.009,2.34,.09,0xb48355)
+  for(const y of [.21,1.1,2.3])box(face,y,width/2,.009,.09,width-.18,0xb48355)
+  box(side*.026,.09,width/2,.012,.145,width-.02,galvanized)
+  box(side*.031,1.02,width-.073,.017,.175,.055,steel)
+  box(side*.062,1.065,width-.073,.07,.022,.022,galvanized)
+  box(side*.094,1.065,width-.126,.026,.027,.132,galvanized)
+  sign(hinge,side*.031,1.64,width/2,.48,door.labels[side<0?0:1],'#036d6b',side*Math.PI/2)
+ }
+ for(const y of [.24,1.18,2.12])box(0,y,0,.056,.12,.032,steel)
+ finish()
+ return hinge
+}
+
+export function bitrafInterior(canvas,world,blue,doors){
  // Fit the measured plan to the Blå footprint. The plan's left edge faces
  // the lane, and the top edge faces Brenneriveien.
  const facade=world.getObjectByName('bitraf-facade')
@@ -162,7 +279,13 @@ export function bitrafInterior(canvas,world,blue){
  scene.updateMatrixWorld()
  const {box,finish}=batch(scene)
  const walls=plans.map(rectangles)
- const walker=indoorWalker(mountRooms(scene,roomModules))
+ const switches=[]
+ const hinges=doors.map(door=>hingedDoor(scene,door))
+ const walker=indoorWalker(mountRooms(scene,roomModules,switches),doors)
+ function nearbySwitch(){
+  const position=walker.state()
+  return switches.find(light=>light.reachable(position))?.number
+ }
  const peer=walkingPeer(scene,!blue)
  const m=n=>n/32
  function slab(x,z,w,d,y,h,color){box(m(x),y,m(z),m(w),h,m(d),color)}
@@ -262,10 +385,37 @@ export function bitrafInterior(canvas,world,blue){
  slab(111,254,50,2,4.1,1,steel)
  slab(136,299,2,88,1.7,3.4,steel)
  slab(111,344,50,2,1.7,3.4,steel)
- finish()
+ const shell=finish()
+ // The walls and ceiling are one instanced mesh. Shade only fragments inside
+ // the switched room, even on walls that span several rooms.
+ const zones=switches.map(({group,size})=>new T.Vector4(
+  group.position.x,group.position.y,group.position.z,1))
+ if(zones.length){
+  shell.material.onBeforeCompile=shader=>{
+   shader.uniforms.roomZones={value:zones}
+   shader.vertexShader='varying vec3 buildingPoint;\n'+shader.vertexShader.replace(
+    '#include <begin_vertex>', '#include <begin_vertex>\n buildingPoint=(instanceMatrix*vec4(position,1.)).xyz;')
+   const checks=switches.map(({size},i)=>`
+    vec3 delta${i}=buildingPoint-roomZones[${i}].xyz;
+    if(all(greaterThanEqual(delta${i},vec3(-.006))) &&
+       all(lessThanEqual(delta${i},vec3(${size.width},${size.height},${size.depth})+.006)))
+      outgoingLight*=mix(vec3(.12,.16,.22),vec3(1.),roomZones[${i}].w);`).join('')
+   shader.fragmentShader=`varying vec3 buildingPoint;
+    uniform vec4 roomZones[${zones.length}];
+    `+shader.fragmentShader.replace('#include <opaque_fragment>',checks+'\n#include <opaque_fragment>')
+  }
+ }
+ function updateLights(off){
+  switches.forEach((light,i)=>{
+   const on=!off.has(light.number)
+   zones[i].w=on?1:0
+   light.setLight(on)
+  })
+ }
  const ctx=canvas.getContext('2d')
  function render(renderer,aspect,tilt,other){
   const {x,z,y,yaw,level}=walker.state()
+  doors.forEach((door,i)=>hinges[i].rotation.y=door.angle())
   camera.aspect=aspect;camera.updateProjectionMatrix()
   camera.position.set(m(x),y+1.55,m(z))
   const climbing=y>0&&y<rise
@@ -286,6 +436,11 @@ export function bitrafInterior(canvas,world,blue){
   ctx.save();ctx.translate(-55,-78)
   ctx.fillStyle='#f0eee1'
   for(const [a,b,r,d] of walls[level])ctx.fillRect(a,b,r-a,d-b)
+  if(level===0)for(const door of doors){
+   ctx.save();ctx.translate(door.x,door.z);ctx.rotate(-door.angle())
+   ctx.fillStyle='#e49a52';ctx.fillRect(-3,0,6,door.length)
+   ctx.restore()
+  }
   ctx.fillStyle='#ffbc36';ctx.fillRect(88,255,47,88)
   ctx.fillStyle='#acccd5';ctx.font='bold 23px sans-serif';ctx.textAlign='center'
   for(const [name,u,v] of plans[level].rooms)ctx.fillText(name,u,v+7)
@@ -303,5 +458,5 @@ export function bitrafInterior(canvas,world,blue){
   const {x,y,z,yaw}=walker.state()
   return {area:'bitraf',x:m(x),y,z:m(z),yaw}
  }
- return {...walker,render,pose}
+ return {...walker,render,pose,nearbySwitch,updateLights}
 }

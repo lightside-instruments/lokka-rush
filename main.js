@@ -1,6 +1,7 @@
-import {inRoom,roomPreview} from './bitraf/rooms.mjs'
+import {inRoom,roomPreview,roomStart} from './bitraf/rooms.mjs'
+import {officeDoors,nearbyDoor,atBitrafExit} from './bitraf-plan.mjs'
 import {bitrafInterior} from './bitraf.js'
-import {approach,outside,landing,flights} from './bitraf-access.mjs'
+import {approach,outside,landing,flights,bitrafParking} from './bitraf-access.mjs'
 import * as T from 'three'
 import {buildCity,roads,nearest} from './city.js'
 import {schoolX,schoolZ} from './school.js'
@@ -38,6 +39,7 @@ Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42,near:1,far:
 sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.045;sun.shadow.bias=-.00025;sun.castShadow=true
 scene.add(sun,sun.target)
 buildCity(scene)
+const streetLab=scene.getObjectByName('bitraf-facade').userData.streetLab
 const raceGates=[[-151.6,64],[-44.3,66.3],[-46.2,-61.5],[-156.3,-63.3],[-159.8,-168.3],[63.6,-171.9],[65.7,186.8],[-41.4,184.7],[-39.2,325.7],[-145.8,324.2]]
 const blaaGates=[[-145.8,324.2],[-376.3,315.4],[-397.1,380.2],[-427.5,429.9]]
 let gates=raceGates
@@ -57,6 +59,13 @@ let mode='solo',seat=0,dirty=true,round=0,socket,remote,countdown=0,times=[null,
 let best=Number(localStorage.getItem('lokka-best'))||0
 const hud=$('.hud'),second=hud.cloneNode(true)
 hud.after(second)
+const doors=officeDoors()
+const lightsOff=new Set()
+function flipLight(number){
+ if(lightsOff.has(number))lightsOff.delete(number)
+ else lightsOff.add(number)
+ dirty=true
+}
 const drivers=[driver(hud,0),driver(second,1)]
 function driver(root,id){
  const $=q=>root.querySelector(q)
@@ -131,20 +140,44 @@ function driver(root,id){
  }
  function atBitraf(preview){
   const start=approach(-12.6,5.35)
-  parked={x:-424.8,z:425.7,yaw:2.57}
+  parked=bitrafParking(id)
   x=start.x;z=start.z;yaw=camYaw=start.yaw
   altitude=speed=steer=stride=dabTime=0
   crawl=parking=false;dirty=true
   if(preview)openOffice(preview.level+2,preview)
  }
+ const lightButton=$('.roomLight')
+ function toggleLight(){
+  if(!inOffice||dialog.open)return
+  const number=office.nearbySwitch()
+  if(!number)return
+  if(mode==='network'){
+   if(socket?.readyState===1)socket.send(JSON.stringify({type:'light',round,number}))
+  }else flipLight(number)
+ }
+ lightButton.onclick=toggleLight
+ const doorButton=$('.roomDoor')
+ function toggleDoor(){
+  if(!inOffice||dialog.open)return
+  const position=office.state()
+  const door=nearbyDoor(doors,position)
+  if(!door)return
+  const direction=door.action(position)
+  if(mode==='network'){
+   if(socket?.readyState===1)socket.send(JSON.stringify({type:'door',round,id:door.id,direction}))
+  }else door.setTarget(direction)
+ }
+ doorButton.onclick=toggleDoor
  function enterOffice(){
   if(!parked||inside||!onMetal()||!outside(x,z).door)return
   openOffice(outside(x,z).door)
  }
  function openOffice(floor,preview){
   releaseControls()
-  office??=bitrafInterior($('.floorPlan'),scene,id===1)
+  office??=bitrafInterior($('.floorPlan'),scene,id===1,doors)
   office.reset(floor,id===1,preview)
+  $('.officeMulti').hidden=mode!=='solo'
+  $('.officeCar').textContent=(secondSeat()?'L':'R')+' · Return to car'
   inOffice=inside=true;dirty=true
   root.classList.add('playing','office')
   document.body.classList.add('iceActive')
@@ -198,6 +231,7 @@ function driver(root,id){
    if(lookPointer!==null)root.releasePointerCapture(lookPointer)
    if(location.hash.startsWith('#bitraf-'))history.replaceState(null,'',location.pathname+location.search)
    inOffice=false;root.classList.remove('office')
+   $('.leaveIce').hidden=false
    const point=landing(office.state().level+2)
    x=point.x;z=point.z;altitude=point.height;yaw=camYaw=point.yaw
   }else{
@@ -210,7 +244,10 @@ function driver(root,id){
   document.body.classList.toggle('iceActive',!!document.querySelector('.hud.playing'))
  }
  $('.enterHall').onclick=()=>onMetal()?enterOffice():enterIce(closestDoor())
- $('.cancelLevel').onclick=$('.leaveIce').onclick=leaveIce
+ $('.cancelLevel').onclick=leaveIce
+ $('.leaveIce').onclick=()=>{
+  if(!inOffice||atBitrafExit(office.state()))leaveIce()
+ }
  $('.rematch').onclick=()=>{shot=false;hockey.start()}
  function shoot(){if(inside&&!onSteps&&$('.difficulty').hidden)shot=true}
  for(const b of root.querySelectorAll('[data-ice]')){
@@ -233,6 +270,14 @@ function driver(root,id){
   parked=null;speed=steer=stride=0
   dirty=true
  }
+ function resetPlayer(){
+  if(finished||inside&&!inOffice)return
+  if(inOffice)leaveIce()
+  if(parked)returnToCar()
+  else reset()
+ }
+ $('.officeCar').onclick=resetPlayer
+ $('.officeMulti').onclick=()=>document.querySelector('#multi').click()
  function stepOut(){
   blocked=false;parking=false;speed=steer=0
   const pose={x,z,yaw}
@@ -253,6 +298,11 @@ function driver(root,id){
  function toggleCar(){
   if(finished||dialog.open||visiting||countdown>0)return
   if(onSteps){takeCard();return}
+  if(inOffice){
+   if(atBitrafExit(office.state()))leaveIce()
+   else toggleDoor()
+   return
+  }
   if(inside){leaveIce();return}
   if(onMetal()&&outside(x,z).door){enterOffice();return}
   const door=closestDoor()
@@ -510,9 +560,25 @@ function render(){
   $('.mini').classList.toggle('chosen',kit.selected()===1)
   $('.arsenal span').textContent=onSteps?'Hits '+kit.score():''
  }
- const other=inside&&mode!=='solo'?drivers[1-id].indoorPose():null
+ const other=mode!=='solo'?drivers[1-id].indoorPose():null
  if(inOffice){
+  const position=office.state()
+  const door=nearbyDoor(doors,position)
+  doorButton.hidden=!door
+  if(door){
+   const name=door.id==='entrance'?'217 entrance':'215/216 door'
+   const label=(secondPlayer?'J':'G')+' · '+(door.action(position)?'Open ':'Close ')+name
+   if(doorButton.textContent!==label)doorButton.textContent=label
+  }
+  office.updateLights(lightsOff)
+  const number=office.nearbySwitch()
+  lightButton.hidden=!number
+  if(number){
+   const label=(secondPlayer?'H':'F')+' · Lights '+(lightsOff.has(number)?'on':'off')
+   if(lightButton.textContent!==label)lightButton.textContent=label
+  }
   $('.hockeyMessage').textContent=office.render(renderer,width/innerHeight,tilt,other)
+  $('.leaveIce').hidden=!atBitrafExit(position)
   $('.leaveIce').textContent=(secondPlayer?'O':'E')+' · Go outside'
   return
  }
@@ -589,6 +655,7 @@ function render(){
  }
  sun.target.position.set(x+dx*12,0,z+dz*12)
  sun.position.copy(sun.target.position).add(new T.Vector3(38,65,24))
+ streetLab.update(lightsOff,doors,other,id===0)
  renderer.render(scene,camera);gate.visible=false
  if(onMetal())person.visible=true
  const a=gate.position.x-x,b=gate.position.z-z,d=Math.hypot(a,b)
@@ -619,9 +686,9 @@ function indoorPose(){
 function movement(){
  return {type:'move',round,x,z,yaw,index,parked,altitude,crawl,dabTime,inside,indoor:indoorPose()}
 }
-return {car,root,gate,gesture,place,render,restart,drive,indoorPose,movement,toggleCar,atBitraf,atEntrance,shoot,leaveIce,weaponKey,clearFire,
+return {car,root,gate,gesture,place,render,restart,drive,indoorPose,movement,toggleCar,toggleLight,toggleDoor,atBitraf,atEntrance,shoot,leaveIce,weaponKey,clearFire,
  firing:()=>armed()&&(kit.active()||launch||rifle||burst||touchMini),
- reset(){if(!finished&&!inside){if(parked)returnToCar();else reset()}},
+ reset:resetPlayer,
  inRoom:number=>inOffice&&inRoom(number,office.state()),
  state:()=>({x,z,yaw,index,time,finished,running,parked,altitude,crawl,dabTime,onSteps,inOffice,inside:inside||remoteInside}),
  follow(m,dt){
@@ -647,6 +714,8 @@ return {car,root,gate,gesture,place,render,restart,drive,indoorPose,movement,tog
 
 function setup(kind,player=0,route=raceGates){
  gates=route
+ lightsOff.clear()
+ for(const door of doors)door.reset()
  $('#hostIP').hidden=kind==='split'||player===1
  mode=kind;seat=player;keys.clear();dirty=true;remote=null;times=[null,null];countdown=0
  document.body.classList.toggle('split',mode==='split')
@@ -687,7 +756,7 @@ function show(title,message,buttons){
 function menu(){
  if(dialog.open)return
  const p=drivers[seat].state()
- if(p.inOffice){show('BITRAF','Walk with WASD or arrows. The yellow stairs connect the floors. E or Escape returns to the bridge.',['resume']);return}
+ if(p.inOffice){show('BITRAF','Walk with WASD or arrows. The yellow stairs connect the floors. Use E at a door or at the exit in 201 or 301. Escape returns to the bridge.',mode==='solo'?['windows217','resume','restart']:mode==='split'?['resume','restart','exit']:['resume','exit']);return}
  if(p.onSteps){show('GRÜNERHALLEN','Press E by the card to collect your gear. Tap A for the rifle or hold Y for the minigun. Press U to throw a grenade. Hold Space to fly. Land on the ice to play hockey.',['resume']);return}
  if(p.inside){show('HOCKEY','Skate with WASD or the arrow keys. Shoot or steal with Space. First to 3 wins.',['resume']);return}
  if(gates===blaaGates){
@@ -699,13 +768,21 @@ function menu(){
  else show('RACE IN PROGRESS','The clock keeps running for both drivers.',['resume','exit'])
 }
 const controls='Red   •   WASD to drive, Space to brake, R to reset, E to exit or enter\nBlue   •   Arrow keys to drive, Enter to brake, M to reset, O to exit or enter'
+function startIn217(){
+ const local=mode==='split'?drivers:[drivers[seat]]
+ for(const d of local){
+  d.atBitraf(roomStart(drivers.indexOf(d),mode!=='solo'))
+  d.place()
+ }
+ $('footer').style.opacity=0
+}
 function begin(){
- setup(mode,seat);dialog.close();countdown=3;last=performance.now()
+ setup(mode,seat);startIn217();dialog.close();countdown=3;last=performance.now()
 }
 function leave(){
  const old=socket;socket=null;old?.close();round=0
  if(location.hash.startsWith('#join='))location.hash=''
- setup('solo');dialog.close()
+ setup('solo');startIn217();dialog.close()
 }
 function result(){
  const [red,blue]=times
@@ -742,6 +819,10 @@ onkeydown=e=>{
  if(!e.repeat&&e.code==='Space')drivers[seat].shoot()
  if(!e.repeat&&e.code==='Enter'&&mode==='split')drivers[1].shoot()
  if(['KeyP','Escape'].includes(e.code)&&!e.repeat){e.preventDefault();menu();return}
+ if(!e.repeat&&e.code==='KeyG')drivers[seat].toggleDoor()
+ if(!e.repeat&&e.code==='KeyJ'&&mode==='split')drivers[1].toggleDoor()
+ if(!e.repeat&&e.code==='KeyF')drivers[seat].toggleLight()
+ if(!e.repeat&&e.code==='KeyH'&&mode==='split')drivers[1].toggleLight()
  if(!e.repeat&&e.code==='KeyE')drivers[seat].toggleCar()
  if(!e.repeat&&e.code==='KeyO'&&mode==='split')drivers[1].toggleCar()
  if(!e.repeat&&e.code==='KeyR')drivers[seat].reset()
@@ -826,6 +907,8 @@ function connect(id){
    show(seat?'YOU DRIVE BLUE':'BLUE JOINED',seat?'Waiting for Red to start the race.':'You drive Red. Both cars are ready.',seat?['exit']:['go','exit'])
   }
   if(m.type==='start'){round=m.round;begin()}
+  if(m.type==='door'&&m.round===round)doors.find(door=>door.id===m.id)?.setTarget(m.direction)
+  if(m.type==='light'&&m.round===round)flipLight(m.number)
   if(m.type==='move')remote=m
   if(m.type==='results'){times=m.times;result()}
  }
@@ -835,6 +918,7 @@ $('#host').onclick=()=>{
  else connect()
 }
 const locations={
+ windows217:{name:'Bitraf · Room 217',district:'Brenneriveien 9C',angles:['Both windows','Look closer']},
  blaa:{name:'Blå',district:'Brenneriveien 9C',angles:['Entrance','Riverside']},
  school:{name:'Grünerløkka skole',district:'Birkelunden',angles:['Street view','Aerial view']},
  daelenenga:{name:'Dælenenga idrettsplass',district:'Grünerløkka',angles:['Pitch view','Aerial view']},
@@ -843,7 +927,8 @@ const locations={
 const rink=scene.getObjectByName('rink')
 let visiting=null,alternate=false
 function visit(place){
- if(mode!=='solo'||socket||drivers[0].state().inside)return
+ if(mode!=='solo'||socket||(drivers[0].state().inside&&place!=='windows217'))return
+ $('#backToRace').textContent=drivers[0].state().inOffice?'Back to room':'Back to race'
  dialog.close();keys.clear();visiting=place;dirty=true;alternate=false
  document.body.classList.add('visiting')
  $('#landmarkView').hidden=false
@@ -859,6 +944,7 @@ function closeLandmark(){
  $('#landmarkView').hidden=true
  if(Object.hasOwn(locations,location.hash.slice(1)))history.replaceState(null,'',location.pathname+location.search)
 }
+$('#windows217').onclick=()=>visit('windows217')
 $('#venue').onclick=()=>visit('blaa')
 function driveBlaa(){
  if(mode!=='solo'||socket)return
@@ -900,7 +986,10 @@ function renderLandmark(){
  const view=new T.PerspectiveCamera(alternate?48:52,aspect,overview?4:.3,360)
  view.zoom=Math.min(1,aspect/1.32)
  rink.visible=visiting==='grunerhallen'&&!alternate
- if(visiting==='blaa'){
+ if(visiting==='windows217'){
+  streetLab.camera(view,alternate)
+  sun.target.position.set(-409,5,425)
+ }else if(visiting==='blaa'){
   if(alternate){
    view.position.set(-379,6,457)
    view.lookAt(-399,3.5,438)
@@ -937,10 +1026,12 @@ function renderLandmark(){
  sun.position.copy(sun.target.position).add(new T.Vector3(-38,65,24))
  const density=scene.fog.density
  scene.fog.density=overview ? .001 : .003
+ streetLab.update(lightsOff,doors,drivers[seat].indoorPose(),false)
  renderer.render(scene,view)
  scene.fog.density=density
 }
 setup('solo')
+if(!location.hash||location.hash==='#windows217')startIn217()
 function visitFromLink(){
  const key=location.hash.slice(1)
  const room=key.match(/^bitraf-(\d+)$/)
@@ -993,6 +1084,7 @@ function frame(now){
   const local=mode==='split'?drivers:[drivers[seat]]
   while(dt>0){
    const step=Math.min(dt,1/90)
+   for(const door of doors)door.step(step,mode==='network'?drivers:local)
    for(const d of local)if(!d.state().finished)d.drive(step)
    dt-=step
   }

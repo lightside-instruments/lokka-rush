@@ -8,6 +8,18 @@ export const flights=[
  {start:-7.75,end:-3.6,v:5.35,base:0},
  {start:2.4,end:8.8,v:3,base:rise}
 ]
+// Follow Brenneriveien from the bend beside the foot of the stairs.
+// Keep the rear bumpers north of the pedestrian approach.
+export function bitrafParking(player=0){
+ const yaw=Math.atan2(21.3,33.3)
+ const along=4.15,across=player===0?2.95:-.15
+ return {
+  x:-427.5+along*Math.sin(yaw)+across*Math.cos(yaw),
+  z:429.9-along*Math.cos(yaw)+across*Math.sin(yaw),
+  yaw
+ }
+}
+
 export function landing(floor){
  const upper=floor===3
  return {...(upper?approach(9.8,1.5):approach(-1.45,-1.4)),

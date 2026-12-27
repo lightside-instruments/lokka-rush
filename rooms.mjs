@@ -80,6 +80,12 @@ export function attachRooms(server,lan=false){
    if(m?.type==='start'&&seat===0&&(!room.round||room.times.every(t=>t!==null))){
     room.round++;room.start=Date.now()+3000;room.times=[null,null]
     room.players.forEach(p=>send(p,{type:'start',round:room.round}))
+   }else if(m?.type==='door'&&room.round&&m.round===room.round&&room.times[seat]===null){
+    if(!['side','entrance'].includes(m.id)||![-1,0,1].includes(m.direction))return
+    room.players.forEach(p=>send(p,{type:'door',round:room.round,id:m.id,direction:m.direction}))
+   }else if(m?.type==='light'&&room.round&&m.round===room.round&&room.times[seat]===null){
+    if(typeof m.number!=='string'||!/^\d{3}$/.test(m.number))return
+    room.players.forEach(p=>send(p,{type:'light',round:room.round,number:m.number}))
    }else if(m?.type==='move'&&room.round&&m.round===room.round&&room.times[seat]===null){
     const {x,z,yaw,index}=m
     if(![x,z,yaw].every(Number.isFinite)||!inMap(x,z)||!Number.isInteger(index)||index<0||index>10)return

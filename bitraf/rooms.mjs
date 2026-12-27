@@ -6,9 +6,23 @@ const placements = {
   217: {level: 0, left: 280, top: 109, right: 477, bottom: 227, preview: {x: 455, z: 212, yaw: -0.85}}
 }
 
+export function roomBounds(number) {
+  const {left,top,right,bottom,level}=placements[number]
+  return {left,top,right,bottom,level}
+}
+
 export function roomPreview(number) {
   const room = placements[number]
   return room?.preview && {...room.preview, level: room.level}
+}
+
+// Red starts near the entrance, Blue in the aisle by the workbench.
+export function roomStart(player, multiplayer) {
+  const red = roomPreview(217)
+  if (!multiplayer) return red
+  const blue = {level: red.level, x: 373, z: 186}
+  const [here, other] = player ? [blue, red] : [red, blue]
+  return {...here, yaw: Math.atan2(other.x - here.x, here.z - other.z)}
 }
 
 export function inRoom(number,position) {
@@ -18,7 +32,7 @@ export function inRoom(number,position) {
     position.z >= room.top && position.z <= room.bottom
 }
 
-export function mountRooms(parent, modules) {
+export function mountRooms(parent, modules, switches = []) {
   const obstacles = [[], []]
   for (const [number, room] of Object.entries(placements)) {
     const model = modules[`./bitraf/${number}/index.mjs`]
@@ -38,7 +52,17 @@ export function mountRooms(parent, modules) {
       }
       obstacles[level].push([left+x0*32, top+z0*32, left+x1*32, top+z1*32])
     }
-    model.build({THREE, group, block})
+    const light = model.build({THREE, group, block})
+    if (light?.setLight) {
+      switches.push({
+        number, group, size: model.size, setLight: light.setLight,
+        reachable(position) {
+          return inRoom(number, position) && Math.hypot(
+            (position.x-room.left)/32-light.x, (position.z-room.top)/32-light.z
+          ) <= 1.15
+        }
+      })
+    }
     parent.add(group)
   }
   return obstacles

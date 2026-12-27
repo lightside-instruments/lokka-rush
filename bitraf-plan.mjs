@@ -76,7 +76,75 @@ export function blocked(level,a,b,obstacles){
  const overlaps=([l,t,r,d])=>a>l-6&&a<r+6&&b>t-6&&b<d+6
  return blockers[level].some(overlaps)||!!obstacles?.[level].some(overlaps)
 }
-export function indoorWalker(obstacles){
+// The door leaf runs along local +Z when closed. Rotate the entrance
+// a quarter turn so its hinge is on the opposite jamb from the switch.
+export function officeDoors(){
+ return [
+  officeDoor('side',480,185,0,['215/216','217']),
+  officeDoor('entrance',442,230,Math.PI/2,['217','203'])
+ ]
+}
+
+// The two UT signs are on the west wall of the entrance halls.
+// Exclude the stairs and the rooms behind the hall walls.
+export function atBitrafExit({level,x,z,y}){
+ if(level===0)return y===0&&x<172&&z>109&&z<227
+ return y===rise&&x<250&&z>231&&z<319
+}
+
+export function nearbyDoor(doors,position){
+ const {x,z,yaw,level}=position
+ if(level!==0)return null
+ let best=null,score=Infinity
+ for(const door of doors){
+  // Do not reach around the corner through the other wall.
+  if(door.id==='entrance'?x>480:z>230)continue
+  const dx=door.midX-x,dz=door.midZ-z
+  const distance=Math.hypot(dx,dz)
+  if(distance>35)continue
+  // Prefer the door in front when both are within reach.
+  const facing=(dx*Math.sin(yaw)-dz*Math.cos(yaw))/Math.max(distance,1)
+  const rank=distance-16*facing
+  if(rank<score){
+   score=rank
+   best=door
+  }
+ }
+ return best
+}
+
+function officeDoor(id,x,z,closed,labels){
+ const length=27
+ const midX=x+Math.sin(closed)*length/2,midZ=z+Math.cos(closed)*length/2
+ let swing=0,target=0
+ const angle=()=>closed+Math.PI/2*Math.sin(swing*Math.PI/2)
+ function touches(level,a,b,rotation=angle()){
+  if(level!==0||Math.abs(a-x)>length+7||Math.abs(b-z)>length+7)return false
+  const dx=Math.sin(rotation),dz=Math.cos(rotation)
+  const along=Math.max(0,Math.min(length,(a-x)*dx+(b-z)*dz))
+  return Math.hypot(a-x-dx*along,b-z-dz*along)<7
+ }
+ function action(position){
+  const side=(position.x-x)*Math.cos(closed)-(position.z-z)*Math.sin(closed)
+  return target?0:side<0?1:-1
+ }
+ function step(dt,players){
+  if(swing===target)return
+  const before=swing
+  swing+=Math.sign(target-swing)*Math.min(Math.abs(target-swing),dt/.55)
+  const rotation=angle()
+  if(players.some(player=>{
+   const p=player.indoorPose()
+   return p?.area==='bitraf'&&p.y===0&&touches(0,p.x*32,p.z*32,rotation)
+  }))swing=before
+ }
+ return {id,x,z,midX,midZ,labels,length,angle,action,step,touches,
+  setTarget(direction){target=direction},
+  reset(){target=swing=0}
+ }
+}
+
+export function indoorWalker(obstacles,doors=[]){
  let x,z,yaw,y
  function reset(floor=2,blue=false,preview){
   if(preview&&!blocked(preview.level,preview.x,preview.z,obstacles)){
@@ -96,7 +164,7 @@ export function indoorWalker(obstacles){
   if(!inFlight&&a<right&&b>=end&&b<372&&height===0)return
   if(!inFlight&&a<right&&b<=start&&b>228&&height===rise)return
   const level=height>rise/2?1:0
-  if(blocked(level,a,b,obstacles))return
+  if(blocked(level,a,b,obstacles)||doors.some(door=>door.touches(level,a,b)))return
   x=a;z=b;y=height
  }
  function step(dt,forward,turn,run){

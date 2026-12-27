@@ -65,6 +65,23 @@ test('race for two, finish, rematch, and disconnect',{timeout:10000},async t=>{
   return move.indoor
  }
  const bitraf={area:'bitraf',x:4,y:3.6,z:6,yaw:1,run:true}
+ for(const id of ['side','entrance'])for(const [player,direction] of [[blue,1],[red,0],[red,-1]]){
+  const door={type:'door',round:1,id,direction}
+  const echoes=both('door')
+  send(player,{...door,round:0})
+  send(player,{...door,direction:2})
+  send(player,{...door,id:"unknown"})
+  send(player,door)
+  assert.deepEqual(await echoes,[door,door])
+ }
+ const light={type:'light',round:1,number:'217'}
+ for(const player of [red,blue]){
+  const updates=both('light')
+  send(player,{...light,round:0})
+  send(player,{...light,number:'invalid'})
+  send(player,light)
+  assert.deepEqual(await updates,[light,light])
+ }
  assert.deepEqual(await relay({...bitraf,extra:'ignored'}),bitraf)
  assert.deepEqual(await relay({...bitraf,y:1.8}),{...bitraf,y:1.8})
  for(const bad of [{area:'unknown'},{x:null},{z:100},{y:-3},{yaw:'bad'}])

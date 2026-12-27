@@ -2,9 +2,11 @@
 
 Open LokkaRush.html in a WebGL 2 browser. No server or internet connection is needed. Race through ten lime gates in order. The timer starts with the first throttle or reverse input. Each arrow shows the turn to take at that intersection. Slow down before the gate and steer as it registers. Best times are stored locally in the browser.
 
+Solo, split-screen and network games start inside Bitraf room 217. Choose **Two players** there to start a shared game. Walk with WASD or the arrows. Press **R** or tap **Return to car** to get into your car on Brenneriveien beside the metal stairs. Both cars face up the street toward Nordre gate. Split-screen Blue uses **L**. Press **Escape** to explore from the bridge.
+
 Drive with WASD or the arrow keys. Hold Space to brake and turn more sharply. R returns you to the last gate while the timer keeps running. Escape or P pauses the game and lets you restart. On touchscreens use the on-screen arrows, R, and pause button.
 
-Press **P** to see the source for your location. The default is [Løkka Rush](https://github.com/lsi-martin/lokka-rush). In Bitraf room 217, the link switches to the room model’s repository. Split screen shows both sources when players are in locations with different repositories. Library and tool links are always available. Links open in a new tab and require internet access.
+Press **P** to see the source for your location. The default is [Løkka Rush](https://github.com/lightside-instruments/lokka-rush). In Bitraf room 217, the link switches to the room model’s repository. Split screen shows both sources when players are in locations with different repositories. Library and tool links are always available. Links open in a new tab and require internet access.
 
 ## Development
 
@@ -84,7 +86,13 @@ Choose **Bitraf entrance** from the solo pause menu or open `#bitraf` on Brenner
 * For **floor 2**, continue to the far end of the bridge and turn right into room 201 on the street side.
 * For **floor 3**, take the first right on the bridge, climb the second flight and turn left above the chandelier into room 301.
 
-Walk with **W/S**, turn with **A/D** and run with **Shift**. The arrows also work. Walk up to a window to see the city. Drag up or down to tilt the view and release to look straight ahead. The yellow stairs on the floor map connect the two floors indoors. **E** or **Escape** returns you to the exterior landing on your current floor. Split-screen Blue uses **O** to leave.
+Walk with **W/S**, turn with **A/D** and run with **Shift**. The arrows also work. Walk up to a window to see the city. Drag up or down to tilt the view and release to look straight ahead. The yellow stairs on the floor map connect the two floors indoors. At the building exits in 201 and 301, press **E** to go outside. Split-screen Blue uses **O**. **Escape** returns you to the exterior landing from anywhere in Bitraf.
+
+Look through both street-facing windows from Brenneriveien. For a closer look, open `#windows217` or pause inside Bitraf and select **View 217 from outside** in solo mode. Choose **Look closer** for a view of the electronics bench.
+
+The main entrance to 217 and the side door to 215/216 start closed. Approach either side, face the door and press **G** or **E**, or tap its on-screen button. The button names the selected door. Use the same control to close it. Split-screen Blue uses **J** or **O**. Step clear of the swinging door if it stops.
+
+Inside room 217, the light switch is on your right as you enter facing the windows. Stand within 1.15 metres and press **F** or tap the lights button. Split-screen Blue uses **H**. Both players share the lights until the next race.
 
 In split-screen and LAN races, both players can see each other inside Bitraf. The floor map marks the other player in their team color when you are on the same floor.
 
